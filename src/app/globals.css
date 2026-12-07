@@ -446,21 +446,24 @@ button {
      solid; iOS 27 "Liquid Glass slider"); reduce-transparency & reduce-motion
      dihormati. ------------------------------------------------------------- */
 html[data-skin="glass"] {
+  /* --frost: 0 = bening, 1 = buram (Pengaturan > Tampilan; diisi di <html>). */
+  --frost: 0.35;
   --glass: 255 255 255;
-  --glass-a: 0.42;            /* isi panel (regular) */
-  --glass-2-a: 0.30;          /* isian/tombol sekunder */
-  --glass-blur: 22px;
-  --glass-sat: 170%;
-  --rim: rgba(8, 42, 33, 0.14);           /* tepi luar gelap tipis */
-  --hair: rgba(255, 255, 255, 0.95);      /* sorotan dalam (atas-kiri) */
-  --hair-soft: rgba(255, 255, 255, 0.45);
-  --lens: rgba(255, 255, 255, 0.55);      /* pendar bibir lensa */
-  --tint1: #9fe3c4;
-  --tint2: #f1d6a2;
-  --tint3: #a9d4ff;
-  --tint4: #ffd3e0;
-  --canvas: 236 243 240;
-  --glass-shadow: 0 18px 44px -22px rgba(8, 42, 33, 0.28), 0 2px 6px -2px rgba(8, 42, 33, 0.08);
+  --glass-a: calc(0.34 + var(--frost) * 0.56);   /* isi panel */
+  --glass-2-a: calc(0.26 + var(--frost) * 0.40); /* isian/tombol sekunder */
+  --glass-blur: calc(var(--frost) * 30px);
+  --glass-sat: calc(130% + var(--frost) * 50%);
+  --rim: rgba(15, 23, 42, 0.12);          /* tepi luar gelap tipis */
+  --hair: rgba(255, 255, 255, 0.95);      /* sorotan dalam (atas) */
+  --hair-soft: rgba(255, 255, 255, 0.55); /* garis tepi kaca */
+  --lens: rgba(255, 255, 255, 0.6);       /* pendar bibir lensa */
+  --tint1: #7ea6ff;  /* biru */
+  --tint2: #f39ac2;  /* magenta */
+  --tint3: #ffcf7a;  /* kuning tua */
+  --tint4: #7fdcc4;  /* hijau toska */
+  --tint5: #b9a6ff;  /* ungu */
+  --canvas: 236 240 248;
+  --glass-shadow: 0 18px 44px -24px rgba(15, 23, 42, 0.30), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
   /* Pegas ala Apple (WWDC "Designing Fluid Interfaces"): kurva linear() dihitung dari
      persamaan pegas sungguhan. --spring = teredam kritis (damping 1, response 0.4s):
      tidak melewati target — bawaan untuk UI. --spring-bounce = damping 0.8: sedikit
@@ -470,28 +473,24 @@ html[data-skin="glass"] {
   --spring-dur: 0.48s;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* Gelap: latar navy pekat dengan cahaya warna-warni; kaca gelap bening bertepi tipis terang. */
 html[data-skin="glass"].dark {
-  --glass: 14 26 23;
-  --glass-a: 0.46;
-  --glass-2-a: 0.08;
-  --rim: rgba(0, 0, 0, 0.55);
-  --hair: rgba(255, 255, 255, 0.30);
-  --hair-soft: rgba(255, 255, 255, 0.10);
-  --lens: rgba(255, 255, 255, 0.18);
-  --tint1: #0f6b4b;
-  --tint2: #6a4f1e;
-  --tint3: #164574;
-  --tint4: #5a2a44;
-  --canvas: 6 16 13;
-  --glass-shadow: 0 20px 50px -22px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --glass: 15 20 36;
+  --glass-a: calc(0.30 + var(--frost) * 0.56);
+  --glass-2-a: calc(0.10 + var(--frost) * 0.32);
+  --rim: rgba(0, 0, 0, 0.45);
+  --hair: rgba(255, 255, 255, 0.24);
+  --hair-soft: rgba(255, 255, 255, 0.13);
+  --lens: rgba(255, 255, 255, 0.22);
+  --tint1: #1f4fd6;  /* biru */
+  --tint2: #a8175f;  /* magenta */
+  --tint3: #b76b0a;  /* kuning tua */
+  --tint4: #0b7a62;  /* hijau toska */
+  --tint5: #4f1fa3;  /* ungu */
+  --canvas: 7 10 22;
+  --glass-shadow: 0 24px 50px -26px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
-/* Tingkat kaca pilihan pengguna (Pengaturan > Tampilan). */
-html[data-skin="glass"][data-glass="clear"] { --glass-a: 0.26; --glass-2-a: 0.20; --glass-blur: 16px; }
-html[data-skin="glass"].dark[data-glass="clear"] { --glass-a: 0.30; --glass-2-a: 0.06; }
-html[data-skin="glass"][data-glass="solid"] { --glass-a: 0.88; --glass-2-a: 0.55; --glass-blur: 30px; --glass-sat: 140%; }
-html[data-skin="glass"].dark[data-glass="solid"] { --glass-a: 0.86; --glass-2-a: 0.12; }
 
-/* Lapisan abu-abu (bg-muted) & garis jadi tembus pandang supaya kaca tetap terlihat. */
 html[data-skin="glass"] .bg-muted { background-color: rgb(var(--foreground) / 0.06); }
 html[data-skin="glass"] .hover\:bg-muted:hover,
 html[data-skin="glass"] .hover\:bg-muted\/50:hover { background-color: rgb(var(--foreground) / 0.08); }
@@ -512,15 +511,17 @@ html[data-skin="glass"] .glass-bg {
 html[data-skin="glass"] .glass-bg > i {
   position: absolute;
   border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.85;
-  animation: glass-float 36s ease-in-out infinite;
+  filter: blur(90px);
+  opacity: 0.8;
+  animation: glass-float 40s ease-in-out infinite;
   will-change: transform;
 }
-html[data-skin="glass"] .glass-bg > i:nth-child(1) { width: 680px; height: 680px; background: var(--tint1); left: -200px; top: -220px; }
-html[data-skin="glass"] .glass-bg > i:nth-child(2) { width: 520px; height: 520px; background: var(--tint2); right: -160px; top: 40px; animation-delay: -12s; opacity: 0.6; }
-html[data-skin="glass"] .glass-bg > i:nth-child(3) { width: 600px; height: 600px; background: var(--tint3); left: 30%; bottom: -280px; animation-delay: -24s; opacity: 0.55; }
-html[data-skin="glass"] .glass-bg > i:nth-child(4) { width: 260px; height: 260px; background: var(--tint4); left: 58%; top: 18%; animation-delay: -6s; opacity: 0.45; filter: blur(40px); }
+html[data-skin="glass"].dark .glass-bg > i { opacity: 0.95; }
+html[data-skin="glass"] .glass-bg > i:nth-child(1) { width: 760px; height: 760px; background: var(--tint1); left: -220px; top: -260px; }
+html[data-skin="glass"] .glass-bg > i:nth-child(2) { width: 640px; height: 640px; background: var(--tint2); right: -180px; top: -200px; animation-delay: -10s; }
+html[data-skin="glass"] .glass-bg > i:nth-child(3) { width: 380px; height: 380px; background: var(--tint3); left: 46%; top: 26%; animation-delay: -20s; filter: blur(70px); }
+html[data-skin="glass"] .glass-bg > i:nth-child(4) { width: 660px; height: 660px; background: var(--tint4); right: 4%; bottom: -260px; animation-delay: -30s; }
+html[data-skin="glass"] .glass-bg > i:nth-child(5) { width: 620px; height: 620px; background: var(--tint5); left: -160px; bottom: -220px; animation-delay: -5s; }
 @keyframes glass-float {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33% { transform: translate(40px, -24px) scale(1.06); }
@@ -656,7 +657,10 @@ html[data-skin="glass"] .nav-item[aria-current="page"] {
   background-color: rgb(var(--glass) / calc(var(--glass-2-a) + 0.25));
   box-shadow: inset 0 0 0 1px var(--hair-soft), inset 0 1px 0 var(--hair), 0 0 0 0.5px var(--rim), 0 6px 14px -10px rgba(8, 42, 33, 0.35);
 }
-html[data-skin="glass"].dark .nav-item[aria-current="page"] { background-color: rgb(var(--primary) / 0.16); }
+html[data-skin="glass"].dark .nav-item[aria-current="page"] {
+  background-color: rgb(var(--primary) / 0.26);
+  box-shadow: inset 0 0 0 1px rgb(var(--primary) / 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 18px -12px rgb(var(--primary) / 0.7);
+}
 html[data-skin="glass"] .nav-item[aria-current="page"] svg,
 html[data-skin="glass"] .mobile-dock .active svg { fill: currentColor; fill-opacity: 0.22; }
 /* Ikon: garis sedikit lebih tegas & ujung bulat (mendekati bobot SF Symbols Regular). */
@@ -835,3 +839,82 @@ select:not([multiple]):not([size]) {
 .dark select:not([multiple]):not([size]) {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23aab8b1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
 }
+
+/* ---- Pengaturan > Tampilan: segmen mode, slider kaca, pratinjau ---- */
+.appearance-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(var(--foreground) / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(var(--foreground) / 0.08);
+}
+.appearance-seg button {
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgb(var(--muted-foreground));
+  transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.appearance-seg button:hover { color: rgb(var(--foreground)); }
+.appearance-seg button[aria-checked="true"] {
+  color: rgb(var(--foreground));
+  background: rgb(var(--foreground) / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(var(--foreground) / 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 10px -6px rgba(0, 0, 0, 0.5);
+}
+.glass-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  margin: 8px 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgb(var(--primary)) 0% var(--val, 0%), rgb(var(--foreground) / 0.18) var(--val, 0%) 100%);
+  cursor: pointer;
+}
+.glass-range::-moz-range-track { height: 6px; border-radius: 999px; background: transparent; }
+.glass-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgb(var(--primary));
+  box-shadow: 0 0 0 3px rgb(var(--background) / 0.9), 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s;
+}
+.glass-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(var(--primary));
+  box-shadow: 0 0 0 3px rgb(var(--background) / 0.9), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.glass-range:active::-webkit-slider-thumb { transform: scale(1.15); }
+.glass-range:focus-visible { outline: none; }
+.glass-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgb(var(--background) / 0.9), 0 0 0 6px rgb(var(--primary) / 0.35); }
+/* Pratinjau: kaca di atas garis-garis dan dua bulatan warna, supaya bening/buram terlihat jelas. */
+.glass-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  overflow: hidden;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 30% 45%, var(--tint1, #1f4fd6) 0 24%, transparent 25%),
+    radial-gradient(circle at 72% 62%, var(--tint2, #a8175f) 0 26%, transparent 27%),
+    repeating-linear-gradient(135deg, rgb(var(--foreground) / 0.16) 0 1px, transparent 1px 9px),
+    rgb(var(--canvas));
+}
+.glass-preview-chip {
+  width: 84%;
+  padding: 12px 8px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: rgb(var(--foreground));
+}
+html[data-skin="glass"] .glass-preview-chip { border-radius: 16px; }
+

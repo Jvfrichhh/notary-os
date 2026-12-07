@@ -2,29 +2,36 @@
 
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
-import { GLASS_COOKIE, GLASS_KEY, THEME_COOKIE, THEME_KEY, type GlassLevel } from "@/lib/theme";
+import { GLASS_COOKIE, GLASS_KEY, THEME_COOKIE, THEME_KEY, type ThemePref } from "@/lib/theme";
 import { useT } from "@/components/i18n/LocaleProvider";
 
-function persistTheme(theme: "dark" | "light") {
+/** Simpan pilihan mode lalu terapkan; "auto" mengikuti setelan terang/gelap perangkat. */
+function persistTheme(pref: ThemePref) {
+  const d = document.documentElement;
+  const theme = pref === "auto" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : pref;
+  d.dataset.theme = pref;
+  d.classList.toggle("dark", theme === "dark");
   try {
-    localStorage.setItem(THEME_KEY, theme);
+    localStorage.setItem(THEME_KEY, pref);
   } catch {
     /* penyimpanan browser tidak tersedia */
   }
   // Cookie dibaca server saat render berikutnya -> tidak pernah "balik ke terang" setelah muat ulang.
-  document.cookie = `${THEME_COOKIE}=${theme};path=/;max-age=31536000;SameSite=Lax${location.protocol === "https:" ? ";Secure" : ""}`;
-  document.documentElement.style.colorScheme = theme;
+  document.cookie = `${THEME_COOKIE}=${pref};path=/;max-age=31536000;SameSite=Lax${location.protocol === "https:" ? ";Secure" : ""}`;
+  d.style.colorScheme = theme;
 }
 
-/** Simpan tingkat kaca (Jernih/Standar/Pekat) dan terapkan seketika. */
-function persistGlass(level: GlassLevel) {
+/** Simpan tingkat kaca (0 = bening, 100 = buram) dan terapkan seketika. */
+function persistGlass(level: number) {
+  const v = String(Math.min(100, Math.max(0, Math.round(level))));
   try {
-    localStorage.setItem(GLASS_KEY, level);
+    localStorage.setItem(GLASS_KEY, v);
   } catch {
     /* penyimpanan browser tidak tersedia */
   }
-  document.cookie = `${GLASS_COOKIE}=${level};path=/;max-age=31536000;SameSite=Lax${location.protocol === "https:" ? ";Secure" : ""}`;
-  document.documentElement.dataset.glass = level;
+  document.cookie = `${GLASS_COOKIE}=${v};path=/;max-age=31536000;SameSite=Lax${location.protocol === "https:" ? ";Secure" : ""}`;
+  document.documentElement.dataset.glass = v;
+  document.documentElement.style.setProperty("--frost", String(Number(v) / 100));
 }
 
 /**
@@ -52,10 +59,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   function toggle() {
     const next = !dark;
     setDark(next);
-    applyThemeSmoothly(() => {
-      document.documentElement.classList.toggle("dark", next);
-      persistTheme(next ? "dark" : "light");
-    });
+    applyThemeSmoothly(() => persistTheme(next ? "dark" : "light"));
   }
 
   return (

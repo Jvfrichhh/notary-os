@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { cookies } from "next/headers";
-import { DEFAULT_GLASS, DEFAULT_THEME, GLASS_COOKIE, THEME_COOKIE, THEME_INIT_SCRIPT, isGlassLevel } from "@/lib/theme";
+import { DEFAULT_THEME, GLASS_COOKIE, THEME_COOKIE, THEME_INIT_SCRIPT, isThemePref, parseGlass } from "@/lib/theme";
 import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from "@/lib/i18n";
 import { RegisterServiceWorker } from "@/components/pwa/RegisterServiceWorker";
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#082A21"
+  themeColor: "#070A16"
 };
 
 // Font Plus Jakarta Sans dimuat langsung dari Google Fonts oleh browser (bukan
@@ -29,13 +29,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // tidak "balik ke terang" setelah muat ulang.
   const jar = await cookies();
   const saved = jar.get(THEME_COOKIE)?.value;
-  const theme = saved === "dark" || saved === "light" ? saved : DEFAULT_THEME;
+  const pref = isThemePref(saved) ? saved : DEFAULT_THEME;
+  // "Otomatis" baru diketahui di browser (skrip di <head> menyesuaikan sebelum tampil); server menebak gelap.
+  const theme = pref === "light" ? "light" : "dark";
   const savedGlass = jar.get(GLASS_COOKIE)?.value;
-  const glass = isGlassLevel(savedGlass) ? savedGlass : DEFAULT_GLASS;
+  const glass = parseGlass(savedGlass);
   const savedLang = jar.get(LOCALE_COOKIE)?.value;
   const locale = isLocale(savedLang) ? savedLang : DEFAULT_LOCALE;
   return (
-    <html lang={locale} data-skin="glass" data-glass={glass} className={theme === "dark" ? "dark" : undefined} style={{ colorScheme: theme }} suppressHydrationWarning>
+    <html lang={locale} data-skin="glass" data-theme={pref} data-glass={glass} className={theme === "dark" ? "dark" : undefined} style={{ colorScheme: theme, ["--frost" as string]: glass / 100 }} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

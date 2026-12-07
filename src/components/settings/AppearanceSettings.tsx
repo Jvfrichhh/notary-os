@@ -1,75 +1,90 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { applyThemeSmoothly, persistGlass, persistTheme } from "@/components/layout/ThemeToggle";
 import { useT } from "@/components/i18n/LocaleProvider";
-import { DEFAULT_GLASS, isGlassLevel, type GlassLevel } from "@/lib/theme";
+import { DEFAULT_GLASS, isThemePref, parseGlass, type ThemePref } from "@/lib/theme";
 
-/** Pilihan mode terang/gelap (disimpan di browser + cookie, dibaca server saat render). */
+/**
+ * Pengaturan Tampilan: mode (Otomatis/Terang/Gelap) dan kaca dari bening ke buram.
+ * Disimpan di browser + cookie (dibaca server saat render), berlaku seketika.
+ */
 export function AppearanceSettings() {
-  const [dark, setDark] = useState(false);
-  const [glass, setGlass] = useState<GlassLevel>(DEFAULT_GLASS);
-  useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
-    const g = document.documentElement.dataset.glass;
-    if (isGlassLevel(g)) setGlass(g);
-  }, []);
-  function chooseGlass(level: GlassLevel) {
-    setGlass(level);
-    persistGlass(level);
-  }
   const t = useT();
-  function choose(next: boolean) {
-    setDark(next);
-    applyThemeSmoothly(() => {
-      document.documentElement.classList.toggle("dark", next);
-      persistTheme(next ? "dark" : "light");
-    });
+  const [pref, setPref] = useState<ThemePref>("dark");
+  const [glass, setGlass] = useState<number>(DEFAULT_GLASS);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const d = document.documentElement;
+    const p = d.dataset.theme;
+    setPref(isThemePref(p) ? p : d.classList.contains("dark") ? "dark" : "light");
+    setGlass(parseGlass(d.dataset.glass));
+  }, []);
+
+  function chooseMode(next: ThemePref) {
+    setPref(next);
+    applyThemeSmoothly(() => persistTheme(next));
   }
-  const opt = (value: boolean, label: string, Icon: typeof Sun, hint: string) => (
-    <button
-      type="button"
-      onClick={() => choose(value)}
-      aria-pressed={dark === value}
-      className={`flex flex-1 items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${dark === value ? "border-primary bg-primary-soft" : "border-border hover:bg-muted"}`}
-    >
-      <Icon className={`h-5 w-5 ${dark === value ? "text-primary" : "text-muted-foreground"}`} />
-      <span>
-        <span className="block text-sm font-bold text-foreground">{label}</span>
-        <span className="block text-xs text-muted-foreground">{hint}</span>
-      </span>
-    </button>
-  );
-  const GLASS_OPTS: { value: GlassLevel; label: string; hint: string }[] = [
-    { value: "clear", label: t("settings.glassClear"), hint: t("settings.glassClearHint") },
-    { value: "regular", label: t("settings.glassRegular"), hint: t("settings.glassRegularHint") },
-    { value: "solid", label: t("settings.glassSolid"), hint: t("settings.glassSolidHint") }
+
+  function changeGlass(v: number) {
+    setGlass(v);
+    // Terapkan langsung saat slider digeser (umpan balik 1:1); simpan ke cookie sesudah berhenti.
+    document.documentElement.style.setProperty("--frost", String(v / 100));
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => persistGlass(v), 250);
+  }
+
+  const MODES: { value: ThemePref; label: string }[] = [
+    { value: "auto", label: t("settings.auto") },
+    { value: "light", label: t("settings.light") },
+    { value: "dark", label: t("settings.dark") }
   ];
+  const levelName = glass <= 33 ? t("settings.glassClear") : glass <= 66 ? t("settings.glassBalanced") : t("settings.glassFrosted");
+
   return (
     <div className="space-y-5">
       <div>
         <p className="mb-2 text-sm font-medium text-foreground">{t("settings.mode")}</p>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          {opt(false, t("settings.light"), Sun, t("settings.lightHint"))}
-          {opt(true, t("settings.dark"), Moon, t("settings.darkHint"))}
-        </div>
-      </div>
-      <div>
-        <p className="mb-2 text-sm font-medium text-foreground">{t("settings.glassLevel")}</p>
-        <div role="radiogroup" aria-label={t("settings.glassLevel")} className="surface-2 inline-flex w-full rounded-full p-1 sm:w-auto">
-          {GLASS_OPTS.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              role="radio"
-              aria-checked={glass === o.value}
-              title={o.hint}
-              onClick={() => chooseGlass(o.value)}
-              className={`flex-1 rounded-full px-4 py-2 text-sm font-semibold transition-colors sm:flex-none ${glass === o.value ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              {o.label}
+        <div role="radiogroup" aria-label={t("settings.mode")} className="appearance-seg">
+          {MODES.map((m) => (
+            <button key={m.value} type="button" role="radio" aria-checked={pref === m.value} onClick={() => chooseMode(m.value)}>
+              {m.label}
             </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-foreground">{t("settings.autoHint")}</p>
+      </div>
+
+      <div>
+        <label htmlFor="glass-level" className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-foreground">
+          {t("settings.glassLevel")}
+          <span className="font-semibold text-primary">
+            {levelName} · {glass}%
+          </span>
+        </label>
+        <input
+          id="glass-level"
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={glass}
+          onChange={(e) => changeGlass(Number(e.target.value))}
+          aria-valuetext={`${levelName} ${glass}%`}
+          className="glass-range w-full"
+          style={{ ["--val" as string]: `${glass}%` }}
+        />
+        <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+          <span>{t("settings.glassClear")}</span>
+          <span>{t("settings.glassFrosted")}</span>
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-3" aria-hidden="true">
+          {[t("settings.previewCard"), t("settings.previewMenu"), t("settings.previewButton")].map((label) => (
+            <div key={label} className="glass-preview">
+              <div className="surface glass-preview-chip">{label}</div>
+            </div>
           ))}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t("settings.glassNote")}</p>

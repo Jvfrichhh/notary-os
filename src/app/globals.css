@@ -463,6 +463,13 @@ html[data-skin="glass"] {
   --tint4: #ffd3e0;
   --canvas: 236 243 240;
   --glass-shadow: 0 18px 44px -22px rgba(8, 42, 33, 0.28), 0 2px 6px -2px rgba(8, 42, 33, 0.08);
+  /* Material standar untuk lapisan konten (kartu, tabel, form): lebih pekat, tanpa kilau lensa,
+     tetap terbaca berapa pun posisi slider kaca (HIG: jangan pakai Liquid Glass di lapisan konten). */
+  --content-a: calc(0.78 + var(--frost) * 0.16);
+  --content-blur: 24px;
+  --content-line: rgba(8, 42, 33, 0.08);
+  --content-top: rgba(255, 255, 255, 0.7);
+  --content-shadow: 0 10px 30px -22px rgba(8, 42, 33, 0.30), 0 1px 2px rgba(8, 42, 33, 0.05);
   /* Pegas ala Apple (WWDC "Designing Fluid Interfaces"): kurva linear() dihitung dari
      persamaan pegas sungguhan. --spring = teredam kritis (damping 1, response 0.4s):
      tidak melewati target — bawaan untuk UI. --spring-bounce = damping 0.8: sedikit
@@ -487,6 +494,10 @@ html[data-skin="glass"].dark {
   --tint4: #5a2a44;
   --canvas: 6 16 13;
   --glass-shadow: 0 24px 50px -26px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --content-a: calc(0.74 + var(--frost) * 0.18);
+  --content-line: rgba(255, 255, 255, 0.08);
+  --content-top: rgba(255, 255, 255, 0.10);
+  --content-shadow: 0 16px 36px -24px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 html[data-skin="glass"] .bg-muted { background-color: rgb(var(--foreground) / 0.06); }
@@ -573,6 +584,75 @@ html[data-skin="glass"] .surface::after {
 }
 html[data-skin="glass"].dark .surface::after { opacity: 0.6; }
 html[data-skin="glass"] .surface > * { position: relative; z-index: 3; }
+
+/* ---- Lapisan konten: material standar, bukan Liquid Glass ----
+   Liquid Glass hanya untuk lapisan fungsi yang mengambang (sidebar, bilah atas, dok, menu,
+   popover, bilah aksi). Kartu konten memakai material pekat yang tenang supaya konten jadi
+   fokus dan teks selalu terbaca. */
+html[data-skin="glass"] .surface:not(:is(.sidebar-panel, .topbar-panel, .mobile-dock, .dock-action, .surface-opaque, .glass-pop, .portal-top, .drawer-panel, .glass-bar, .glass-preview-chip)) {
+  --surface-r: 26px;
+  background: rgb(var(--glass) / var(--content-a));
+  -webkit-backdrop-filter: blur(var(--content-blur)) saturate(140%);
+  backdrop-filter: blur(var(--content-blur)) saturate(140%);
+  box-shadow: var(--content-shadow), inset 0 0 0 1px var(--content-line), inset 0 1px 0 var(--content-top);
+}
+html[data-skin="glass"] .surface:not(:is(.sidebar-panel, .topbar-panel, .mobile-dock, .dock-action, .surface-opaque, .glass-pop, .portal-top, .drawer-panel, .glass-bar, .glass-preview-chip))::before { display: none; }
+html[data-skin="glass"] .surface:not(:is(.sidebar-panel, .topbar-panel, .mobile-dock, .dock-action, .surface-opaque, .glass-pop, .portal-top, .drawer-panel, .glass-bar, .glass-preview-chip))::after { opacity: 0.35; }
+html[data-skin="glass"].dark .surface:not(:is(.sidebar-panel, .topbar-panel, .mobile-dock, .dock-action, .surface-opaque, .glass-pop, .portal-top, .drawer-panel, .glass-bar, .glass-preview-chip))::after { opacity: 0.2; }
+/* Sudut sejajar (concentric): kotak & isian di dalam kartu ikut lengkung kartu (26px - jarak tepi). */
+html[data-skin="glass"] .surface:not(:is(.sidebar-panel, .topbar-panel, .mobile-dock, .dock-action, .surface-opaque, .glass-pop, .portal-top, .drawer-panel, .glass-bar, .glass-preview-chip)) :is(.rounded-lg, .rounded-xl, .rounded-2xl):not(button, a, .rounded-full) {
+  border-radius: calc(var(--surface-r) - 12px);
+}
+
+/* ---- Efek tepi gulir ---- */
+.scroll-edge { display: none; }
+html[data-skin="glass"] .scroll-edge {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 0;
+  pointer-events: none;
+}
+html[data-skin="glass"] .scroll-edge::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 44px;
+  background: linear-gradient(to bottom, rgb(var(--canvas) / 0.55), rgb(var(--canvas) / 0));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-mask: linear-gradient(to bottom, #000 30%, transparent);
+  mask: linear-gradient(to bottom, #000 30%, transparent);
+  opacity: 0; /* hanya muncul saat konten sudah digulir (lihat @supports di bawah) */
+}
+@media (max-width: 1023px) {
+  /* HP: bilah atas mengambang menutupi ~88px teratas; efeknya dipanjangkan sampai ke bawahnya. */
+  html[data-skin="glass"] .scroll-edge::before { top: -1rem; left: -1rem; right: -1rem; height: 110px; }
+}
+@supports (animation-timeline: scroll()) {
+  html[data-skin="glass"] .scroll-edge::before {
+    animation: scroll-edge-in linear both;
+    animation-timeline: scroll(nearest);
+    animation-range: 0 48px;
+  }
+}
+@keyframes scroll-edge-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- Kontrol hidup saat disentuh: kenop slider berubah jadi kaca selama digeser ---- */
+html[data-skin="glass"] .glass-range::-webkit-slider-thumb { transition: transform 0.25s var(--spring), background-color 0.2s, box-shadow 0.2s; }
+html[data-skin="glass"] .glass-range:active::-webkit-slider-thumb {
+  transform: scale(1.55);
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75), inset 0 1px 0 #fff, 0 0 0 0.5px var(--rim), 0 6px 14px -4px rgba(0, 0, 0, 0.35);
+}
+html[data-skin="glass"] .glass-range:active::-moz-range-thumb {
+  transform: scale(1.55);
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75), 0 0 0 0.5px var(--rim), 0 6px 14px -4px rgba(0, 0, 0, 0.35);
+}
 
 /* Isian & tombol sekunder: kaca tipis berbentuk kapsul, cekung sedikit (inset) seperti kontrol iOS. */
 html[data-skin="glass"] .surface-2,
@@ -788,17 +868,21 @@ html[data-skin="glass"] :is(.text-xs, .text-\[11px\], .text-\[10px\]) { letter-s
     border-radius: 24px;
   }
   html[data-skin="glass"] .app-frame { padding: 12px; gap: 12px; }
+  html[data-skin="glass"] .surface:not(:is(.sidebar-panel, .topbar-panel, .mobile-dock, .dock-action, .surface-opaque, .glass-pop, .portal-top, .drawer-panel, .glass-bar, .glass-preview-chip)) { --surface-r: 24px; --content-blur: 16px; }
 }
 /* Perangkat yang meminta kurangi transparansi / kontras lebih / kurangi gerakan. */
 @media (prefers-reduced-transparency: reduce) {
-  html[data-skin="glass"] .surface {
+  html[data-skin="glass"] .scroll-edge::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-skin="glass"] .surface,
+  html[data-skin="glass"] .surface:not(:is(.sidebar-panel, .topbar-panel, .mobile-dock, .dock-action, .surface-opaque, .glass-pop, .portal-top, .drawer-panel, .glass-bar, .glass-preview-chip)) {
     background: rgb(var(--background));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
 @media (prefers-contrast: more) {
-  html[data-skin="glass"] .surface { background: rgb(var(--background)); box-shadow: 0 0 0 1px rgb(var(--foreground) / 0.4); }
+  html[data-skin="glass"] .surface,
+  html[data-skin="glass"] .surface:not(:is(.sidebar-panel, .topbar-panel, .mobile-dock, .dock-action, .surface-opaque, .glass-pop, .portal-top, .drawer-panel, .glass-bar, .glass-preview-chip)) { background: rgb(var(--background)); box-shadow: 0 0 0 1px rgb(var(--foreground) / 0.4); }
   html[data-skin="glass"] .surface::before, html[data-skin="glass"] .surface::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

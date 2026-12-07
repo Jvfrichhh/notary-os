@@ -39,6 +39,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <div className="flex min-w-0 flex-1 flex-col lg:overflow-hidden">
         <TopBar />
         <main className="flex-1 p-4 pb-24 sm:p-6 lg:overflow-y-auto lg:pb-6">
+          {/* Efek tepi gulir: konten yang masuk ke bawah bilah atas dikaburkan & memudar (HIG: scroll edge effect). */}
+          <div className="scroll-edge" aria-hidden="true" />
           <PageTransition>{children}</PageTransition>
         </main>
       </div>

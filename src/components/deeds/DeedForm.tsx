@@ -323,7 +323,7 @@ export function DeedForm({
         </fieldset>
       ))}
 
-      <div className="surface glass-bar sticky bottom-0 z-10 grid grid-cols-2 gap-2 p-2 sm:flex sm:flex-wrap sm:items-center sm:p-3">
+      <div className="surface sticky bottom-0 z-10 grid grid-cols-2 gap-2 p-2 sm:flex sm:flex-wrap sm:items-center sm:p-3">
         {canEdit && (
           <button
             type="button"

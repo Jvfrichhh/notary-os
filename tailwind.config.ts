@@ -4,7 +4,9 @@ const config: Config = {
   darkMode: "class",
   content: [
     "./src/app/**/*.{ts,tsx}",
-    "./src/components/**/*.{ts,tsx}"
+    "./src/components/**/*.{ts,tsx}",
+    // Kelas Tailwind yang dipakai library liquid-glass-react (lapisan kaca dok HP).
+    "./node_modules/liquid-glass-react/dist/**/*.js"
   ],
   theme: {
     extend: {

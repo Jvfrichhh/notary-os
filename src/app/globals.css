@@ -453,17 +453,16 @@ html[data-skin="glass"] {
   --glass-2-a: calc(0.26 + var(--frost) * 0.40); /* isian/tombol sekunder */
   --glass-blur: calc(var(--frost) * 30px);
   --glass-sat: calc(130% + var(--frost) * 50%);
-  --rim: rgba(15, 23, 42, 0.12);          /* tepi luar gelap tipis */
+  --rim: rgba(8, 42, 33, 0.14);          /* tepi luar gelap tipis */
   --hair: rgba(255, 255, 255, 0.95);      /* sorotan dalam (atas) */
   --hair-soft: rgba(255, 255, 255, 0.55); /* garis tepi kaca */
   --lens: rgba(255, 255, 255, 0.6);       /* pendar bibir lensa */
-  --tint1: #7ea6ff;  /* biru */
-  --tint2: #f39ac2;  /* magenta */
-  --tint3: #ffcf7a;  /* kuning tua */
-  --tint4: #7fdcc4;  /* hijau toska */
-  --tint5: #b9a6ff;  /* ungu */
-  --canvas: 236 240 248;
-  --glass-shadow: 0 18px 44px -24px rgba(15, 23, 42, 0.30), 0 2px 6px -2px rgba(15, 23, 42, 0.08);
+  --tint1: #9fe3c4;
+  --tint2: #f1d6a2;
+  --tint3: #a9d4ff;
+  --tint4: #ffd3e0;
+  --canvas: 236 243 240;
+  --glass-shadow: 0 18px 44px -22px rgba(8, 42, 33, 0.28), 0 2px 6px -2px rgba(8, 42, 33, 0.08);
   /* Pegas ala Apple (WWDC "Designing Fluid Interfaces"): kurva linear() dihitung dari
      persamaan pegas sungguhan. --spring = teredam kritis (damping 1, response 0.4s):
      tidak melewati target — bawaan untuk UI. --spring-bounce = damping 0.8: sedikit
@@ -473,21 +472,20 @@ html[data-skin="glass"] {
   --spring-dur: 0.48s;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-/* Gelap: latar navy pekat dengan cahaya warna-warni; kaca gelap bening bertepi tipis terang. */
+/* Gelap: kaca gelap bening bertepi tipis terang (latar tetap hijau-hitam). */
 html[data-skin="glass"].dark {
-  --glass: 15 20 36;
+  --glass: 14 26 23;
   --glass-a: calc(0.30 + var(--frost) * 0.56);
   --glass-2-a: calc(0.10 + var(--frost) * 0.32);
   --rim: rgba(0, 0, 0, 0.45);
   --hair: rgba(255, 255, 255, 0.24);
   --hair-soft: rgba(255, 255, 255, 0.13);
   --lens: rgba(255, 255, 255, 0.22);
-  --tint1: #1f4fd6;  /* biru */
-  --tint2: #a8175f;  /* magenta */
-  --tint3: #b76b0a;  /* kuning tua */
-  --tint4: #0b7a62;  /* hijau toska */
-  --tint5: #4f1fa3;  /* ungu */
-  --canvas: 7 10 22;
+  --tint1: #0f6b4b;
+  --tint2: #6a4f1e;
+  --tint3: #164574;
+  --tint4: #5a2a44;
+  --canvas: 6 16 13;
   --glass-shadow: 0 24px 50px -26px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
@@ -511,17 +509,15 @@ html[data-skin="glass"] .glass-bg {
 html[data-skin="glass"] .glass-bg > i {
   position: absolute;
   border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.8;
-  animation: glass-float 40s ease-in-out infinite;
+  filter: blur(70px);
+  opacity: 0.85;
+  animation: glass-float 36s ease-in-out infinite;
   will-change: transform;
 }
-html[data-skin="glass"].dark .glass-bg > i { opacity: 0.95; }
-html[data-skin="glass"] .glass-bg > i:nth-child(1) { width: 760px; height: 760px; background: var(--tint1); left: -220px; top: -260px; }
-html[data-skin="glass"] .glass-bg > i:nth-child(2) { width: 640px; height: 640px; background: var(--tint2); right: -180px; top: -200px; animation-delay: -10s; }
-html[data-skin="glass"] .glass-bg > i:nth-child(3) { width: 380px; height: 380px; background: var(--tint3); left: 46%; top: 26%; animation-delay: -20s; filter: blur(70px); }
-html[data-skin="glass"] .glass-bg > i:nth-child(4) { width: 660px; height: 660px; background: var(--tint4); right: 4%; bottom: -260px; animation-delay: -30s; }
-html[data-skin="glass"] .glass-bg > i:nth-child(5) { width: 620px; height: 620px; background: var(--tint5); left: -160px; bottom: -220px; animation-delay: -5s; }
+html[data-skin="glass"] .glass-bg > i:nth-child(1) { width: 680px; height: 680px; background: var(--tint1); left: -200px; top: -220px; }
+html[data-skin="glass"] .glass-bg > i:nth-child(2) { width: 520px; height: 520px; background: var(--tint2); right: -160px; top: 40px; animation-delay: -12s; opacity: 0.6; }
+html[data-skin="glass"] .glass-bg > i:nth-child(3) { width: 600px; height: 600px; background: var(--tint3); left: 30%; bottom: -280px; animation-delay: -24s; opacity: 0.55; }
+html[data-skin="glass"] .glass-bg > i:nth-child(4) { width: 260px; height: 260px; background: var(--tint4); left: 58%; top: 18%; animation-delay: -6s; opacity: 0.45; filter: blur(40px); }
 @keyframes glass-float {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33% { transform: translate(40px, -24px) scale(1.06); }

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#070A16"
+  themeColor: "#082A21"
 };
 
 // Font Plus Jakarta Sans dimuat langsung dari Google Fonts oleh browser (bukan

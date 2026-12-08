@@ -518,6 +518,90 @@ html[data-skin="glass"] .glass-bg > i:nth-child(1) { width: 680px; height: 680px
 html[data-skin="glass"] .glass-bg > i:nth-child(2) { width: 520px; height: 520px; background: var(--tint2); right: -160px; top: 40px; animation-delay: -12s; opacity: 0.6; }
 html[data-skin="glass"] .glass-bg > i:nth-child(3) { width: 600px; height: 600px; background: var(--tint3); left: 30%; bottom: -280px; animation-delay: -24s; opacity: 0.55; }
 html[data-skin="glass"] .glass-bg > i:nth-child(4) { width: 260px; height: 260px; background: var(--tint4); left: 58%; top: 18%; animation-delay: -6s; opacity: 0.45; filter: blur(40px); }
+/* Bentuk bertepi tegas di latar: memberi kaca sesuatu untuk dibiaskan (tanpa ini kaca terlihat matte). */
+html[data-skin="glass"] {
+  --gb-line: rgba(4, 120, 87, 0.07);
+  --gb-band: rgba(16, 185, 129, 0.22);
+  --gb-orb-a: #d1fae5;
+  --gb-orb-b: #6ee7b7;
+  --gb-orb-c: #34d399;
+  --gb-orb2-a: #a7f3d0;
+  --gb-orb2-b: #34d399;
+  --gb-ring: rgba(5, 150, 105, 0.45);
+}
+html[data-skin="glass"].dark {
+  --gb-line: rgba(110, 231, 183, 0.06);
+  --gb-band: rgba(52, 211, 153, 0.20);
+  --gb-orb-a: #10b981;
+  --gb-orb-b: #047857;
+  --gb-orb-c: #053b2d;
+  --gb-orb2-a: #6ee7b7;
+  --gb-orb2-b: #0f766e;
+  --gb-ring: rgba(110, 231, 183, 0.40);
+}
+html[data-skin="glass"] .glass-bg > b { position: absolute; display: block; pointer-events: none; }
+/* Kisi halus: garis lurus paling jelas memperlihatkan pembengkokan di tepi kaca. */
+html[data-skin="glass"] .glass-bg > .gb-grid {
+  inset: 0;
+  background-image:
+    linear-gradient(var(--gb-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--gb-line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask: radial-gradient(120% 90% at 50% 40%, #000 40%, transparent 85%);
+  mask: radial-gradient(120% 90% at 50% 40%, #000 40%, transparent 85%);
+}
+/* Pita cahaya miring bertepi tegas. */
+html[data-skin="glass"] .glass-bg > .gb-band {
+  left: -20%;
+  right: -20%;
+  top: 46%;
+  height: 120px;
+  transform: rotate(-14deg);
+  background: linear-gradient(90deg, transparent 0%, var(--gb-band) 25%, var(--gb-band) 75%, transparent 100%);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.10), 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+/* Bola hijau besar bertepi tegas (kanan atas) dan bola kecil (kiri bawah). */
+html[data-skin="glass"] .glass-bg > .gb-orb {
+  width: 460px;
+  height: 460px;
+  right: -110px;
+  top: 90px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, var(--gb-orb-a) 0%, var(--gb-orb-b) 42%, var(--gb-orb-c) 100%);
+  box-shadow: inset -24px -30px 60px rgba(0, 0, 0, 0.25), 0 30px 80px -30px rgba(4, 120, 87, 0.6);
+  animation: gb-drift 48s ease-in-out infinite;
+}
+html[data-skin="glass"] .glass-bg > .gb-orb2 {
+  width: 220px;
+  height: 220px;
+  left: 30%;
+  bottom: 70px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--gb-orb2-a) 0%, var(--gb-orb2-b) 70%);
+  box-shadow: inset -12px -16px 30px rgba(0, 0, 0, 0.2);
+  animation: gb-drift 56s ease-in-out infinite reverse;
+}
+/* Cincin tipis. */
+html[data-skin="glass"] .glass-bg > .gb-ring {
+  width: 560px;
+  height: 560px;
+  left: 14%;
+  top: -180px;
+  border-radius: 50%;
+  border: 2px solid var(--gb-ring);
+}
+html[data-skin="glass"] .glass-bg > .gb-ring2 {
+  width: 300px;
+  height: 300px;
+  right: 22%;
+  bottom: -90px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gb-ring);
+}
+@keyframes gb-drift {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-30px, 24px); }
+}
 @keyframes glass-float {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33% { transform: translate(40px, -24px) scale(1.06); }
@@ -581,7 +665,9 @@ html[data-skin="glass"] .surface > * { position: relative; z-index: 3; }
 html[data-skin="glass"] .surface > .lg-layer {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  /* z-index auto (bukan 0): lapisan yang membuat stacking context di sini membuat Chrome
+     memutus "backdrop" sehingga kaca library tidak bisa melihat latar di belakang panel. */
+  z-index: auto;
   border-radius: inherit;
   pointer-events: none;
   overflow: hidden;
@@ -591,7 +677,7 @@ html[data-skin="glass"] .surface > .lg-layer::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgb(var(--glass) / calc(var(--glass-a) * 0.6));
+  background: rgb(var(--glass) / calc(var(--glass-a) * 0.55));
 }
 html[data-skin="glass"] .lg-layer .glass { box-shadow: none !important; }
 /* Panel berwarna khusus (bg-danger-soft, bg-background, ...) tetap memakai warnanya sendiri. */
@@ -600,7 +686,10 @@ html[data-skin="glass"] .surface.has-liquid:not([class*=" bg-"]) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-html[data-skin="glass"] .surface.has-liquid::before { display: none; }
+/* Sama: isolation:isolate + kilau mix-blend pada panel memutus backdrop di Chrome. */
+html[data-skin="glass"] .surface.has-liquid { isolation: auto; }
+html[data-skin="glass"] .surface.has-liquid::before,
+html[data-skin="glass"] .surface.has-liquid::after { display: none; }
 
 /* Isian & tombol sekunder: kaca tipis berbentuk kapsul, cekung sedikit (inset) seperti kontrol iOS. */
 html[data-skin="glass"] .surface-2,
@@ -831,7 +920,7 @@ html[data-skin="glass"] :is(.text-xs, .text-\[11px\], .text-\[10px\]) { letter-s
   html[data-skin="glass"] .surface::before, html[data-skin="glass"] .surface::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-skin="glass"] .glass-bg > i { animation: none; }
+  html[data-skin="glass"] .glass-bg > i, html[data-skin="glass"] .glass-bg > b { animation: none; }
   html[data-skin="glass"] .press, html[data-skin="glass"] .dock-lens, html[data-skin="glass"] .nav-item { transition: none; }
   html[data-skin="glass"] .glass-pop, html[data-skin="glass"] .page-enter, html[data-skin="glass"] .drawer-panel { animation: glass-fade 0.18s ease both; }
   html[data-skin="glass"] .drawer-panel.is-closing { animation: glass-fade 0.15s ease reverse both; }

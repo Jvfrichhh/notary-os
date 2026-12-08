@@ -155,8 +155,8 @@ function SurfaceGlass({ el, frost }: { el: HTMLElement; frost: number }) {
     <div className="lg-layer" aria-hidden="true">
       <LiquidGlass
         key={`${size.w}x${size.h}x${size.r}`}
-        displacementScale={large ? 48 : 64}
-        blurAmount={0.05 + frost * 0.45}
+        displacementScale={large ? 60 : 80}
+        blurAmount={0.01 + frost * 0.4}
         saturation={150}
         aberrationIntensity={2}
         elasticity={0}

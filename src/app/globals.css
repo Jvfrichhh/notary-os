@@ -149,10 +149,11 @@ body {
 
 /* Konten halaman masuk dengan lembut; anak langsung muncul bertahap. */
 .page-enter {
-  animation: page-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* "backwards", bukan "both": animasi yang tetap menempel sesudah selesai memutus backdrop kaca di Chrome. */
+  animation: page-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .page-enter > * > * {
-  animation: fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .page-enter > * > *:nth-child(1) { animation-delay: 30ms; }
 .page-enter > * > *:nth-child(2) { animation-delay: 70ms; }
@@ -225,7 +226,7 @@ body {
   }
 }
 .rise {
-  animation: fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both;
+  animation: fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) backwards;
 }
 .chart-draw {
   stroke-dasharray: 1;
@@ -291,7 +292,7 @@ html.welcome-pending::after {
 
 /* Kartu login muncul lembut. */
 .login-enter {
-  animation: fade-up 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .login-enter {
@@ -688,6 +689,8 @@ html[data-skin="glass"] .surface.has-liquid:not([class*=" bg-"]) {
 }
 /* Sama: isolation:isolate + kilau mix-blend pada panel memutus backdrop di Chrome. */
 html[data-skin="glass"] .surface.has-liquid { isolation: auto; }
+/* Panel yang posisinya static (mis. bilah atas desktop) perlu jadi patokan posisi lapisan kaca. */
+html[data-skin="glass"] .surface.has-liquid.lg-pos { position: relative; }
 html[data-skin="glass"] .surface.has-liquid::before,
 html[data-skin="glass"] .surface.has-liquid::after { display: none; }
 
@@ -868,7 +871,7 @@ html[data-skin="glass"].dark .surface-opaque { --glass-a: 0.88; }
 /* ---- Menu/popover: "materialize" — muncul dari pemicunya dengan skala + blur, bukan sekadar fade ---- */
 html[data-skin="glass"] .glass-pop {
   transform-origin: var(--pop-origin, top right);
-  animation: glass-pop var(--spring-dur) var(--spring) both;
+  animation: glass-pop var(--spring-dur) var(--spring) backwards;
 }
 @keyframes glass-pop {
   from { opacity: 0; transform: scale(0.92) translateY(-4px); filter: blur(6px); }
@@ -876,7 +879,7 @@ html[data-skin="glass"] .glass-pop {
 }
 
 /* ---- Perpindahan halaman: konten baru muncul naik sedikit dengan pegas (bukan loncat) ---- */
-html[data-skin="glass"] .page-enter { animation: page-enter var(--spring-dur) var(--spring) both; }
+html[data-skin="glass"] .page-enter { animation: page-enter var(--spring-dur) var(--spring) backwards; }
 @keyframes page-enter {
   from { opacity: 0; transform: translateY(10px) scale(0.995); }
   to { opacity: 1; transform: none; }
@@ -885,7 +888,7 @@ html[data-skin="glass"] .page-enter { animation: page-enter var(--spring-dur) va
 html[data-skin="glass"] .drawer-scrim { animation: drawer-scrim 0.3s var(--ease-out) both; }
 html[data-skin="glass"] .drawer-scrim.is-closing { animation: drawer-scrim 0.25s var(--ease-out) reverse both; }
 @keyframes drawer-scrim { from { opacity: 0; } to { opacity: 1; } }
-html[data-skin="glass"] .drawer-panel { animation: drawer-in var(--spring-dur) var(--spring) both; will-change: transform; touch-action: pan-y; }
+html[data-skin="glass"] .drawer-panel { animation: drawer-in var(--spring-dur) var(--spring) backwards; will-change: transform; touch-action: pan-y; }
 html[data-skin="glass"] .drawer-panel.is-closing { animation: drawer-out 0.3s var(--ease-out) both; }
 html[data-skin="glass"] .drawer-panel.is-dragging { animation: none; transition: none; }
 html[data-skin="glass"] .drawer-panel.is-settling { animation: none; transition: transform var(--spring-dur) var(--spring); }
@@ -922,7 +925,7 @@ html[data-skin="glass"] :is(.text-xs, .text-\[11px\], .text-\[10px\]) { letter-s
 @media (prefers-reduced-motion: reduce) {
   html[data-skin="glass"] .glass-bg > i, html[data-skin="glass"] .glass-bg > b { animation: none; }
   html[data-skin="glass"] .press, html[data-skin="glass"] .dock-lens, html[data-skin="glass"] .nav-item { transition: none; }
-  html[data-skin="glass"] .glass-pop, html[data-skin="glass"] .page-enter, html[data-skin="glass"] .drawer-panel { animation: glass-fade 0.18s ease both; }
+  html[data-skin="glass"] .glass-pop, html[data-skin="glass"] .page-enter, html[data-skin="glass"] .drawer-panel { animation: glass-fade 0.18s ease backwards; }
   html[data-skin="glass"] .drawer-panel.is-closing { animation: glass-fade 0.15s ease reverse both; }
 }
 @keyframes glass-fade { from { opacity: 0; } to { opacity: 1; } }

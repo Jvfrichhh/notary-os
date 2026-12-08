@@ -146,7 +146,18 @@ function SurfaceGlass({ el, frost }: { el: HTMLElement; frost: number }) {
   const on = visible && ready && !!size && size.w >= 24 && size.h >= 24;
   useEffect(() => {
     el.classList.toggle("has-liquid", on);
-    return () => el.classList.remove("has-liquid");
+    // Lapisan kaca diposisikan absolut terhadap panel: panel yang static (mis. bilah atas di desktop)
+    // dijadikan relative, kalau tidak kacanya bergeser ke tengah halaman.
+    const fixPos = () => {
+      el.classList.remove("lg-pos");
+      if (on && getComputedStyle(el).position === "static") el.classList.add("lg-pos");
+    };
+    fixPos();
+    window.addEventListener("resize", fixPos);
+    return () => {
+      window.removeEventListener("resize", fixPos);
+      el.classList.remove("has-liquid", "lg-pos");
+    };
   }, [el, on]);
 
   if (!on || !size) return null;

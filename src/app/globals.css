@@ -548,35 +548,36 @@ html[data-skin="glass"] .glass-bg > .gb-grid {
     linear-gradient(var(--gb-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--gb-line) 1px, transparent 1px);
   background-size: 56px 56px;
-  -webkit-mask: radial-gradient(120% 90% at 50% 40%, #000 40%, transparent 85%);
-  mask: radial-gradient(120% 90% at 50% 40%, #000 40%, transparent 85%);
+  /* Kisi hanya terlihat di pinggir layar, tengah (area konten) bersih. */
+  -webkit-mask: radial-gradient(75% 70% at 55% 50%, transparent 45%, #000 100%);
+  mask: radial-gradient(75% 70% at 55% 50%, transparent 45%, #000 100%);
 }
 /* Pita cahaya miring bertepi tegas. */
 html[data-skin="glass"] .glass-bg > .gb-band {
   left: -20%;
   right: -20%;
-  top: 46%;
-  height: 120px;
-  transform: rotate(-14deg);
+  bottom: -40px;
+  height: 110px;
+  transform: rotate(-8deg);
   background: linear-gradient(90deg, transparent 0%, var(--gb-band) 25%, var(--gb-band) 75%, transparent 100%);
   box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.10), 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 /* Bola hijau besar bertepi tegas (kanan atas) dan bola kecil (kiri bawah). */
 html[data-skin="glass"] .glass-bg > .gb-orb {
-  width: 460px;
-  height: 460px;
-  right: -110px;
-  top: 90px;
+  width: 420px;
+  height: 420px;
+  right: -210px;
+  top: 34%;
   border-radius: 50%;
   background: radial-gradient(circle at 32% 28%, var(--gb-orb-a) 0%, var(--gb-orb-b) 42%, var(--gb-orb-c) 100%);
   box-shadow: inset -24px -30px 60px rgba(0, 0, 0, 0.25), 0 30px 80px -30px rgba(4, 120, 87, 0.6);
   animation: gb-drift 48s ease-in-out infinite;
 }
 html[data-skin="glass"] .glass-bg > .gb-orb2 {
-  width: 220px;
-  height: 220px;
-  left: 30%;
-  bottom: 70px;
+  width: 200px;
+  height: 200px;
+  left: -60px;
+  bottom: -50px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, var(--gb-orb2-a) 0%, var(--gb-orb2-b) 70%);
   box-shadow: inset -12px -16px 30px rgba(0, 0, 0, 0.2);
@@ -584,21 +585,34 @@ html[data-skin="glass"] .glass-bg > .gb-orb2 {
 }
 /* Cincin tipis. */
 html[data-skin="glass"] .glass-bg > .gb-ring {
-  width: 560px;
-  height: 560px;
-  left: 14%;
-  top: -180px;
+  width: 440px;
+  height: 440px;
+  left: -220px;
+  top: -200px;
   border-radius: 50%;
   border: 2px solid var(--gb-ring);
 }
 html[data-skin="glass"] .glass-bg > .gb-ring2 {
   width: 300px;
   height: 300px;
-  right: 22%;
-  bottom: -90px;
+  right: -120px;
+  bottom: -130px;
   border-radius: 50%;
   border: 1.5px solid var(--gb-ring);
 }
+/* Latar pilihan pengguna (Pengaturan > Tampilan). "nexora" = nilai di atas. */
+html[data-skin="glass"] .glass-bg[data-bg="aurora"] { --tint1: #a5b4fc; --tint2: #67e8f9; --tint3: #c4b5fd; --tint4: #99f6e4; --gb-orb-a: #cffafe; --gb-orb-b: #67e8f9; --gb-orb-c: #6366f1; --gb-orb2-a: #e9d5ff; --gb-orb2-b: #8b5cf6; --gb-ring: rgba(99, 102, 241, 0.4); --gb-band: rgba(34, 211, 238, 0.2); --gb-line: rgba(79, 70, 229, 0.07); }
+html[data-skin="glass"].dark .glass-bg[data-bg="aurora"] { --tint1: #1e3a8a; --tint2: #0e7490; --tint3: #4c1d95; --tint4: #115e59; --gb-orb-a: #22d3ee; --gb-orb-b: #4f46e5; --gb-orb-c: #1e1b4b; --gb-orb2-a: #c4b5fd; --gb-orb2-b: #6d28d9; --gb-ring: rgba(165, 180, 252, 0.38); --gb-band: rgba(34, 211, 238, 0.18); --gb-line: rgba(165, 180, 252, 0.06); }
+html[data-skin="glass"] .glass-bg[data-bg="senja"] { --tint1: #fdba74; --tint2: #f9a8d4; --tint3: #fcd34d; --tint4: #fda4af; --gb-orb-a: #ffedd5; --gb-orb-b: #fb923c; --gb-orb-c: #e11d48; --gb-orb2-a: #fde68a; --gb-orb2-b: #f59e0b; --gb-ring: rgba(234, 88, 12, 0.4); --gb-band: rgba(251, 146, 60, 0.22); --gb-line: rgba(194, 65, 12, 0.07); }
+html[data-skin="glass"].dark .glass-bg[data-bg="senja"] { --tint1: #7c2d12; --tint2: #831843; --tint3: #78350f; --tint4: #881337; --gb-orb-a: #fb923c; --gb-orb-b: #be123c; --gb-orb-c: #3f0d1c; --gb-orb2-a: #fcd34d; --gb-orb2-b: #b45309; --gb-ring: rgba(253, 186, 116, 0.38); --gb-band: rgba(251, 146, 60, 0.18); --gb-line: rgba(253, 186, 116, 0.06); }
+html[data-skin="glass"] .glass-bg[data-bg="laut"] { --tint1: #93c5fd; --tint2: #7dd3fc; --tint3: #a5b4fc; --tint4: #bae6fd; --gb-orb-a: #e0f2fe; --gb-orb-b: #38bdf8; --gb-orb-c: #1d4ed8; --gb-orb2-a: #bfdbfe; --gb-orb2-b: #3b82f6; --gb-ring: rgba(37, 99, 235, 0.4); --gb-band: rgba(56, 189, 248, 0.22); --gb-line: rgba(29, 78, 216, 0.07); }
+html[data-skin="glass"].dark .glass-bg[data-bg="laut"] { --tint1: #0c4a6e; --tint2: #1e3a8a; --tint3: #312e81; --tint4: #075985; --gb-orb-a: #38bdf8; --gb-orb-b: #1d4ed8; --gb-orb-c: #0b1640; --gb-orb2-a: #93c5fd; --gb-orb2-b: #1e40af; --gb-ring: rgba(147, 197, 253, 0.38); --gb-band: rgba(56, 189, 248, 0.18); --gb-line: rgba(147, 197, 253, 0.06); }
+/* Polos: hanya cahaya warna lembut, tanpa bentuk. */
+html[data-skin="glass"] .glass-bg[data-bg="polos"] > b { display: none; }
+/* Foto sendiri: gambar menutupi layar + selubung tipis supaya teks tetap terbaca. */
+html[data-skin="glass"] .glass-bg > .gb-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+html[data-skin="glass"] .glass-bg > .gb-photo-veil { inset: 0; background: rgb(var(--canvas) / 0.28); }
+html[data-skin="glass"].dark .glass-bg > .gb-photo-veil { background: rgb(var(--canvas) / 0.42); }
 @keyframes gb-drift {
   0%, 100% { transform: translate(0, 0); }
   50% { transform: translate(-30px, 24px); }
@@ -1035,3 +1049,24 @@ select:not([multiple]):not([size]) {
 }
 html[data-skin="glass"] .glass-preview-chip { border-radius: 16px; }
 
+
+/* ---- Penghalusan skin Liquid Glass ---- */
+/* Kolom pencarian di topbar: kapsul penuh (aturan isian kaca 14px kalah spesifik). */
+html[data-skin="glass"] .topbar-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]).rounded-md { border-radius: 999px; }
+/* Banner peringatan: kaca bernuansa amber, bukan blok kuning pekat. */
+html[data-skin="glass"] .rounded-lg.border-warn-border.bg-warn-soft {
+  background: rgb(var(--warn-soft) / 0.45);
+  border-color: rgb(var(--warn-border) / 0.55);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 8px 24px -12px rgb(120 80 10 / 0.35);
+}
+html[data-skin="glass"].dark .rounded-lg.border-warn-border.bg-warn-soft { background: rgb(var(--warn-soft) / 0.5); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px -12px rgb(0 0 0 / 0.5); }
+/* Scrollbar tipis & transparan ala macOS (tanpa tombol panah). */
+html[data-skin="glass"] * { scrollbar-width: thin; scrollbar-color: rgb(var(--foreground) / 0.2) transparent; }
+html[data-skin="glass"] ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+html[data-skin="glass"] ::-webkit-scrollbar-track { background: transparent; }
+html[data-skin="glass"] ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+html[data-skin="glass"] ::-webkit-scrollbar-thumb { background: rgb(var(--foreground) / 0.18); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
+html[data-skin="glass"] ::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--foreground) / 0.32); }
+html[data-skin="glass"] ::-webkit-scrollbar-corner { background: transparent; }

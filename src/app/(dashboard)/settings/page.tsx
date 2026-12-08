@@ -10,6 +10,9 @@ import { NOTARIS, PPAT } from "@/lib/deeds/common";
 import { formatDateTime } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import { LanguageSettings } from "@/components/settings/LanguageSettings";
+import { AvatarSettings } from "@/components/settings/AvatarSettings";
+import { BackgroundSettings } from "@/components/settings/BackgroundSettings";
+import { DEFAULT_BACKGROUND, isBackgroundPreset, userImageUrl } from "@/lib/userAppearance";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +20,10 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const user = await requireUser();
   const { t } = await getT();
-  const row = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true, email: true, lastLoginAt: true, createdAt: true } });
+  const row = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true, email: true, lastLoginAt: true, createdAt: true, avatarKey: true, backgroundKey: true, backgroundPreset: true, appearanceVersion: true } });
+  const avatarUrl = row?.avatarKey ? userImageUrl("avatar", row.appearanceVersion) : null;
+  const bgPhotoUrl = row?.backgroundKey ? userImageUrl("background", row.appearanceVersion) : null;
+  const bgPreset = isBackgroundPreset(row?.backgroundPreset) ? row!.backgroundPreset : DEFAULT_BACKGROUND;
   const name = row?.name ?? user.name ?? "";
   const email = row?.email ?? user.email ?? "";
   const roleLabel = t(`roles.${user.role}`) === `roles.${user.role}` ? user.role : t(`roles.${user.role}`);
@@ -31,7 +37,12 @@ export default async function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center gap-4">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-soft text-lg font-extrabold text-primary">{initials || "?"}</span>
+        {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarUrl} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+        ) : (
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-soft text-lg font-extrabold text-primary">{initials || "?"}</span>
+        )}
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-extrabold tracking-tight text-foreground">{name}</h1>
           <p className="text-sm text-muted-foreground">
@@ -43,6 +54,9 @@ export default async function SettingsPage() {
       <Card>
         <h2 className="text-base font-bold text-foreground">{t("settings.profile")}</h2>
         <p className="mb-4 text-xs text-muted-foreground">{t("settings.profileHint")}</p>
+        <div className="mb-5">
+          <AvatarSettings name={name} avatarUrl={avatarUrl} />
+        </div>
         <ProfileForm name={name} email={email} roleLabel={roleLabel} />
       </Card>
 
@@ -50,6 +64,9 @@ export default async function SettingsPage() {
         <h2 className="text-base font-bold text-foreground">{t("settings.appearance")}</h2>
         <p className="mb-4 text-xs text-muted-foreground">{t("settings.appearanceHint")}</p>
         <AppearanceSettings />
+        <div className="mt-6 border-t border-border pt-5">
+          <BackgroundSettings preset={bgPreset as never} photoUrl={bgPhotoUrl} />
+        </div>
       </Card>
 
       <Card>

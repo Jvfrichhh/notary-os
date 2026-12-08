@@ -11,6 +11,8 @@ import { isAiEnabled } from "@/lib/ai/client";
 import { GlassBackdrop } from "@/components/skin/GlassBackdrop";
 import { GlassPointer } from "@/components/skin/GlassPointer";
 import { PageTransition } from "@/components/motion/PageTransition";
+import { prisma } from "@/lib/prisma";
+import { DEFAULT_BACKGROUND, isBackgroundPreset, userImageUrl } from "@/lib/userAppearance";
 
 // Layout membaca session -> selalu dinamis (tidak boleh di-cache lintas user).
 export const dynamic = "force-dynamic";
@@ -18,6 +20,10 @@ export const dynamic = "force-dynamic";
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Middleware sudah menjamin user login; requireUser() hanya fallback aman.
   const user = await requireUser();
+  // Latar pilihan pengguna (Pengaturan > Tampilan).
+  const look = await prisma.user.findUnique({ where: { id: user.id }, select: { backgroundPreset: true, backgroundKey: true, appearanceVersion: true } });
+  const bgPreset = isBackgroundPreset(look?.backgroundPreset) ? look!.backgroundPreset : DEFAULT_BACKGROUND;
+  const bgImage = bgPreset === "foto" && look?.backgroundKey ? userImageUrl("background", look.appearanceVersion) : null;
 
   // Permission diambil SEKALI di sini (satu query) lalu dipakai untuk
   // menyaring menu. Komponen Sidebar menerima hasil yang sudah bersih,
@@ -27,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="app-frame flex min-h-screen bg-canvas lg:h-screen lg:overflow-hidden">
-      <GlassBackdrop />
+      <GlassBackdrop preset={bgPreset as never} imageUrl={bgImage} />
       <GlassPointer />
       <script dangerouslySetInnerHTML={{ __html: WELCOME_PENDING_SCRIPT }} />
       <WelcomeOverlay name={user.name ?? "Pengguna"} subtitle={user.role === "NOTARY" ? "Notaris & PPAT" : "Staf Kantor Notaris"} />

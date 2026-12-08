@@ -17,6 +17,7 @@ import LiquidGlass from "liquid-glass-react";
  */
 
 // Posisi kursor tetap = library tidak memasang pelacak mousemove (elastis mati).
+const FUNCTIONAL = ".sidebar-panel, .topbar-panel, .mobile-dock, .drawer-panel, .glass-pop, .surface-opaque, .portal-top, .glass-bar";
 const DIAM = { x: 0, y: 0 };
 
 function useLiquidSupport(): boolean {
@@ -161,12 +162,15 @@ function SurfaceGlass({ el, frost }: { el: HTMLElement; frost: number }) {
   }, [el, on]);
 
   if (!on || !size) return null;
-  const large = size.w * size.h > 160000; // panel besar: pembiasan sedikit lebih lembut
+  // Panel fungsional (sidebar, topbar, dok, menu) dibiaskan kuat; kartu konten cukup lembut
+  // supaya sudut kartu kecil tidak terlihat "kotor".
+  const functional = el.matches(FUNCTIONAL);
+  const large = size.w * size.h > 160000;
   return createPortal(
     <div className="lg-layer" aria-hidden="true">
       <LiquidGlass
         key={`${size.w}x${size.h}x${size.r}`}
-        displacementScale={large ? 60 : 80}
+        displacementScale={functional ? (large ? 60 : 80) : 26}
         blurAmount={0.01 + frost * 0.4}
         saturation={150}
         aberrationIntensity={2}

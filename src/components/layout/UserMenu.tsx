@@ -17,7 +17,7 @@ const ITEM = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-lef
  * Chip nama di bilah atas (HP: bulatan inisial saja). Ketuk/klik -> menu akun:
  * Pengaturan, Ganti password, Keluar.
  */
-export function UserMenu({ name, role }: { name: string; role: string }) {
+export function UserMenu({ name, role, avatarUrl }: { name: string; role: string; avatarUrl?: string | null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const t = useT();
@@ -49,9 +49,14 @@ export function UserMenu({ name, role }: { name: string; role: string }) {
         aria-label={t("topbar.accountMenu", { name })}
         className="press flex items-center gap-2.5 rounded-full border border-border py-1 pl-1 pr-1 hover:bg-muted sm:pr-2.5"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary">
-          {initials(name)}
-        </span>
+        {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+        ) : (
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-xs font-extrabold text-primary">
+            {initials(name)}
+          </span>
+        )}
         <span className="hidden text-left leading-tight md:block">
           <span className="block text-sm font-bold text-foreground">{name}</span>
           <span className="block text-xs text-muted-foreground">{roleLabel}</span>

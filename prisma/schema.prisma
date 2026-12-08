@@ -135,6 +135,13 @@ model User {
   /// Sesi login yang berlaku (satu akun = satu browser). Login baru menggantinya,
   /// sesi lama otomatis keluar.
   activeSessionId String?
+  /// Tampilan pribadi (Pengaturan): foto profil & latar aplikasi. Kunci file di storage.
+  avatarKey        String?
+  backgroundKey    String?
+  /// Latar pilihan: nexora (bawaan) | aurora | senja | laut | polos | foto
+  backgroundPreset String?
+  /// Naik setiap foto/latar diganti, dipakai untuk memperbarui cache gambar.
+  appearanceVersion Int     @default(0)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

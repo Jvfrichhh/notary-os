@@ -574,6 +574,34 @@ html[data-skin="glass"] .surface::after {
 html[data-skin="glass"].dark .surface::after { opacity: 0.6; }
 html[data-skin="glass"] .surface > * { position: relative; z-index: 3; }
 
+/* ---- Liquid Glass sungguhan (liquid-glass-react, hanya Chromium; lihat LiquidSurfaces.tsx) ----
+   Lapisan .lg-layer disisipkan ke dalam tiap panel, di bawah isinya. Selama aktif, blur CSS
+   panel dimatikan (supaya tidak dua lapis) dan warna kaca dipindah ke atas lapisan pembiasan
+   agar teks tetap terbaca dan pengaturan bening/buram tetap berlaku. */
+html[data-skin="glass"] .surface > .lg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: hidden;
+}
+html[data-skin="glass"] .surface > .lg-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(var(--glass) / calc(var(--glass-a) * 0.6));
+}
+html[data-skin="glass"] .lg-layer .glass { box-shadow: none !important; }
+/* Panel berwarna khusus (bg-danger-soft, bg-background, ...) tetap memakai warnanya sendiri. */
+html[data-skin="glass"] .surface.has-liquid:not([class*=" bg-"]) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-skin="glass"] .surface.has-liquid::before { display: none; }
+
 /* Isian & tombol sekunder: kaca tipis berbentuk kapsul, cekung sedikit (inset) seperti kontrol iOS. */
 html[data-skin="glass"] .surface-2,
 html[data-skin="glass"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]).rounded-md,
@@ -743,19 +771,7 @@ html[data-skin="glass"] .dock-action:active { transform: scale(0.94); transition
 @media (min-width: 1024px) {
   html[data-skin="glass"] .mobile-dock-wrap { display: none; }
 }
-/* Lapisan liquid-glass-react di belakang dok (Chromium HP): pembiasan tepi sungguhan.
-   Selama aktif, kaca CSS dok dimatikan supaya tidak ada dua lapis blur; dok tetap diwarnai
-   tipis agar ikon terbaca. */
-html[data-skin="glass"] .dock-liquid { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-html[data-skin="glass"] .mobile-dock-wrap.has-liquid .mobile-dock {
-  z-index: 1;
-  background: rgb(var(--glass) / calc(var(--glass-a) * 0.45));
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: inset 0 0 0 1px var(--hair-soft), 0 0 0 0.5px var(--rim);
-}
-html[data-skin="glass"] .mobile-dock-wrap.has-liquid .mobile-dock::before,
-html[data-skin="glass"] .mobile-dock-wrap.has-liquid .mobile-dock::after { display: none; }
+
 
 /* Popover/menu di atas konten: kaca lebih pekat supaya terbaca. */
 html[data-skin="glass"] .surface-opaque { --glass-a: 0.9; }

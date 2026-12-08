@@ -6,6 +6,7 @@ import { LocaleProvider } from "@/components/i18n/LocaleProvider";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from "@/lib/i18n";
 import { RegisterServiceWorker } from "@/components/pwa/RegisterServiceWorker";
 import { UpdateNotice } from "@/components/pwa/UpdateNotice";
+import { LiquidSurfaces } from "@/components/skin/LiquidSurfaces";
 
 export const metadata: Metadata = {
   title: "Nexora — Sistem Manajemen Kantor Notaris",
@@ -48,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <LocaleProvider locale={locale}>
           {children}
+          <LiquidSurfaces />
           <RegisterServiceWorker />
           <UpdateNotice />
         </LocaleProvider>

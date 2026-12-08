@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { OPEN_SEARCH_EVENT } from "./TopBarSearch";
-import { DockLiquidGlass } from "@/components/skin/DockLiquidGlass";
 import { useT } from "@/components/i18n/LocaleProvider";
 import type { NavIconKey, NavSectionConfig } from "@/lib/navigation";
 import {
@@ -197,7 +196,6 @@ export function Sidebar({ sections }: SidebarProps) {
   const allItems = sections.flatMap((s) => s.items);
   const dockItems = DOCK_ORDER.map((href) => allItems.find((i) => i.href === href)).filter((i): i is NavSectionConfig["items"][number] => !!i).slice(0, 4);
   const dockActive = dockItems.findIndex((i) => pathname === i.href || pathname?.startsWith(i.href + "/"));
-  const dockRef = useRef<HTMLElement>(null);
 
   return (
     <>
@@ -207,9 +205,7 @@ export function Sidebar({ sections }: SidebarProps) {
       {/* Dok HP gaya iOS: tab bar kapsul (lensa aktif meluncur antar tab) + tombol menu bulat terpisah */}
       {/* Dok HP gaya iOS: satu kapsul kaca — 4 tujuan utama + Cari; lensa aktif meluncur antar tab */}
       <div className="mobile-dock-wrap">
-        <DockLiquidGlass target={dockRef} />
         <nav
-          ref={dockRef}
           className="mobile-dock surface"
           aria-label={t("nav.quickNav")}
           style={{ "--n": dockItems.length + 1, "--i": Math.max(0, dockActive) } as CSSProperties}

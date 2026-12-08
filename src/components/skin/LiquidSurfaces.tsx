@@ -261,7 +261,11 @@ function LiquidLayer({ w, h, r, strong, blur }: { w: number; h: number; r: numbe
   const id = `lg${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const band = strong ? Math.min(30, Math.min(w, h) / 3) : Math.min(18, Math.min(w, h) / 4);
   const scale = strong ? 34 : 18;
-  const map = displacementMapFor(w, h, Math.round(r), Math.round(band));
+  // Peta dibuat per kelipatan 16px (diregangkan pas ke ukuran asli), supaya saat jendela
+  // di-resize tidak membuat ulang peta di setiap frame.
+  const bw = Math.max(16, Math.round(w / 16) * 16);
+  const bh = Math.max(16, Math.round(h / 16) * 16);
+  const map = displacementMapFor(bw, bh, Math.round(r), Math.round(band));
   if (!map) return null;
   return (
     <div className="lg-layer" aria-hidden="true">

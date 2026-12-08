@@ -27,7 +27,6 @@
     "unrs-resolver": true
   },
   "dependencies": {
-    "liquid-glass-react": "^1.0.0",
     "@aws-sdk/client-s3": "^3.600.0",
     "@aws-sdk/s3-request-presigner": "^3.600.0",
     "@prisma/client": "^5.18.0",

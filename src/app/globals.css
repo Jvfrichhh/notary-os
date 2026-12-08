@@ -611,8 +611,8 @@ html[data-skin="glass"].dark .glass-bg[data-bg="laut"] { --tint1: #0c4a6e; --tin
 html[data-skin="glass"] .glass-bg[data-bg="polos"] > b { display: none; }
 /* Foto sendiri: gambar menutupi layar + selubung tipis supaya teks tetap terbaca. */
 html[data-skin="glass"] .glass-bg > .gb-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-html[data-skin="glass"] .glass-bg > .gb-photo-veil { inset: 0; background: rgb(var(--canvas) / 0.28); }
-html[data-skin="glass"].dark .glass-bg > .gb-photo-veil { background: rgb(var(--canvas) / 0.42); }
+html[data-skin="glass"] .glass-bg > .gb-photo-veil { inset: 0; background: rgb(var(--canvas) / 0.38); }
+html[data-skin="glass"].dark .glass-bg > .gb-photo-veil { background: rgb(var(--canvas) / 0.5); }
 @keyframes gb-drift {
   0%, 100% { transform: translate(0, 0); }
   50% { transform: translate(-30px, 24px); }
@@ -673,7 +673,7 @@ html[data-skin="glass"] .surface::after {
 html[data-skin="glass"].dark .surface::after { opacity: 0.6; }
 html[data-skin="glass"] .surface > * { position: relative; z-index: 3; }
 
-/* ---- Liquid Glass sungguhan (liquid-glass-react, hanya Chromium; lihat LiquidSurfaces.tsx) ----
+/* ---- Liquid Glass sungguhan (teknik liquid-glass-react, hanya Chromium; lihat LiquidSurfaces.tsx) ----
    Lapisan .lg-layer disisipkan ke dalam tiap panel, di bawah isinya. Selama aktif, blur CSS
    panel dimatikan (supaya tidak dua lapis) dan warna kaca dipindah ke atas lapisan pembiasan
    agar teks tetap terbaca dan pengaturan bening/buram tetap berlaku. */
@@ -692,9 +692,12 @@ html[data-skin="glass"] .surface > .lg-layer::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgb(var(--glass) / calc(var(--glass-a) * 0.55));
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 32%), rgb(var(--glass) / calc(var(--glass-a) * 0.55));
 }
-html[data-skin="glass"] .lg-layer .glass { box-shadow: none !important; }
+html[data-skin="glass"] .lg-layer > .lg-warp { position: absolute; inset: 0; border-radius: inherit; }
+/* Selama Liquid Glass aktif (Chromium), kaca CSS sementara memakai warna yang sama dengan lapisan
+   pembiasan, jadi saat lapisan terpasang tidak ada lompatan warna. */
+html[data-skin="glass"].lg-on .surface:not(.has-liquid):not([class*=" bg-"]) { background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 32%), rgb(var(--glass) / calc(var(--glass-a) * 0.55)); }
 /* Panel berwarna khusus (bg-danger-soft, bg-background, ...) tetap memakai warnanya sendiri. */
 html[data-skin="glass"] .surface.has-liquid:not([class*=" bg-"]) {
   background: transparent;
@@ -705,7 +708,10 @@ html[data-skin="glass"] .surface.has-liquid:not([class*=" bg-"]) {
 html[data-skin="glass"] .surface.has-liquid { isolation: auto; }
 /* Panel yang posisinya static (mis. bilah atas desktop) perlu jadi patokan posisi lapisan kaca. */
 html[data-skin="glass"] .surface.has-liquid.lg-pos { position: relative; }
-html[data-skin="glass"] .surface.has-liquid::before,
+/* Bibir lensa (::before, hanya box-shadow) tetap tampil; kilau ::after (mix-blend) memutus backdrop,
+   jadi diganti kilau biasa di .lg-layer::after. Kaca sementara (lg-on) memakai kilau yang sama
+   supaya tampilan sebelum & sesudah lapisan pembiasan terpasang identik. */
+html[data-skin="glass"].lg-on .surface::after,
 html[data-skin="glass"] .surface.has-liquid::after { display: none; }
 
 /* Isian & tombol sekunder: kaca tipis berbentuk kapsul, cekung sedikit (inset) seperti kontrol iOS. */
@@ -1070,3 +1076,23 @@ html[data-skin="glass"] ::-webkit-scrollbar-button { display: none; width: 0; he
 html[data-skin="glass"] ::-webkit-scrollbar-thumb { background: rgb(var(--foreground) / 0.18); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
 html[data-skin="glass"] ::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--foreground) / 0.32); }
 html[data-skin="glass"] ::-webkit-scrollbar-corner { background: transparent; }
+
+/* Perpindahan halaman di skin kaca: hanya geser (transform), TANPA opacity.
+   Opacity < 1 pada induk membuat Chrome memutus backdrop sehingga semua kaca tampak bening
+   selama animasi lalu "loncat" jadi kaca. Transform tidak punya efek itu. */
+@keyframes glass-rise { from { transform: translateY(10px); } to { transform: none; } }
+/* Hanya nama keyframe yang diganti: durasi, jeda bertahap, dan jeda sambutan tetap dari aturan aslinya. */
+html[data-skin="glass"] .page-enter,
+html[data-skin="glass"] .page-enter > * > *,
+html[data-skin="glass"] .rise { animation-name: glass-rise; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-skin="glass"] .page-enter, html[data-skin="glass"] .page-enter > * > *, html[data-skin="glass"] .rise { animation: none; }
+}
+/* Scrollbar baru tampil saat area disorot (seperti macOS). */
+html[data-skin="glass"] :not(:hover)::-webkit-scrollbar-thumb { background-color: transparent; }
+
+/* Latar foto sendiri: kaca lebih pekat + teks di luar kartu diberi bayangan supaya terbaca. */
+html[data-skin="glass"]:has(.glass-bg[data-bg="foto"]) .surface > .lg-layer::after,
+html[data-skin="glass"].lg-on:has(.glass-bg[data-bg="foto"]) .surface:not(.has-liquid):not([class*=" bg-"]) { background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 32%), rgb(var(--glass) / max(0.5, calc(var(--glass-a) * 0.95))); }
+html[data-skin="glass"]:has(.glass-bg[data-bg="foto"]) main :is(h1, h2, p, span, a):not(.surface *) { text-shadow: 0 1px 2px rgb(0 0 0 / 0.55), 0 0 14px rgb(0 0 0 / 0.45); }
+html[data-skin="glass"]:not(.dark):has(.glass-bg[data-bg="foto"]) main :is(h1, h2, p, span, a):not(.surface *) { text-shadow: 0 1px 2px rgb(255 255 255 / 0.7), 0 0 14px rgb(255 255 255 / 0.6); }

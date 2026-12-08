@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import LiquidGlass from "liquid-glass-react";
 
 /**
- * Liquid Glass sungguhan (library liquid-glass-react: pembiasan tepi + aberasi warna)
- * untuk SEMUA panel kaca (.surface): sidebar, bilah atas, dok HP, menu, kartu, login.
+ * Liquid Glass sungguhan (teknik liquid-glass-react: pembiasan tepi + aberasi warna lewat
+ * filter SVG di atas backdrop-filter) untuk SEMUA panel kaca (.surface).
+ * Bedanya dari library: peta pembiasan dibuat pas untuk ukuran & sudut tiap panel (library
+ * memakai satu gambar persegi yang dipotong, sehingga muncul garis di tengah panel lebar/tinggi),
+ * tidak ada transisi ukuran (library mulai dari 270x69 lalu "membuka"), dan langsung tampil.
  *
  * Panelnya sendiri tidak diubah: ke dalam tiap panel disisipkan satu lapisan latar
  * (.lg-layer, absolut, seukuran panel, di bawah isinya), jadi tata letak tetap sama.
@@ -16,9 +18,7 @@ import LiquidGlass from "liquid-glass-react";
  * elastis (mengikuti kursor) dimatikan.
  */
 
-// Posisi kursor tetap = library tidak memasang pelacak mousemove (elastis mati).
 const FUNCTIONAL = ".sidebar-panel, .topbar-panel, .mobile-dock, .drawer-panel, .glass-pop, .surface-opaque, .portal-top, .glass-bar";
-const DIAM = { x: 0, y: 0 };
 
 function useLiquidSupport(): boolean {
   const [ok, setOk] = useState(false);
@@ -57,6 +57,19 @@ function useFrost(): number {
   return frost;
 }
 
+/** Latar foto sendiri: kaca dibuat lebih buram supaya teks tetap terbaca di atas foto ramai. */
+function usePhotoBackground(): boolean {
+  const [photo, setPhoto] = useState(false);
+  useEffect(() => {
+    const read = () => setPhoto(!!document.querySelector('.glass-bg[data-bg="foto"]'));
+    read();
+    const mo = new MutationObserver(read);
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-bg"] });
+    return () => mo.disconnect();
+  }, []);
+  return photo;
+}
+
 let nextId = 1;
 const ids = new WeakMap<HTMLElement, number>();
 const idOf = (el: HTMLElement) => {
@@ -71,6 +84,7 @@ const idOf = (el: HTMLElement) => {
 export function LiquidSurfaces() {
   const enabled = useLiquidSupport();
   const frost = useFrost();
+  const photo = usePhotoBackground();
   const [els, setEls] = useState<HTMLElement[]>([]);
 
   // Cari semua panel kaca; ulangi bila halaman berubah (navigasi, menu dibuka, dst).
@@ -101,17 +115,24 @@ export function LiquidSurfaces() {
     };
   }, [enabled]);
 
+  // Tanda di <html>: kaca CSS sementara (sebelum lapisan pembiasan terpasang) memakai warna
+  // & blur yang sama, jadi pergantiannya tidak terlihat.
+  useEffect(() => {
+    document.documentElement.classList.toggle("lg-on", enabled);
+    return () => document.documentElement.classList.remove("lg-on");
+  }, [enabled]);
+
   if (!enabled) return null;
   return (
     <>
       {els.map((el) => (
-        <SurfaceGlass key={idOf(el)} el={el} frost={frost} />
+        <SurfaceGlass key={idOf(el)} el={el} frost={frost} photo={photo} />
       ))}
     </>
   );
 }
 
-function SurfaceGlass({ el, frost }: { el: HTMLElement; frost: number }) {
+function SurfaceGlass({ el, frost, photo }: { el: HTMLElement; frost: number; photo: boolean }) {
   const [visible, setVisible] = useState(false);
   const [size, setSize] = useState<{ w: number; h: number; r: number } | null>(null);
   const [ready, setReady] = useState(!el.classList.contains("glass-pop"));
@@ -131,7 +152,7 @@ function SurfaceGlass({ el, frost }: { el: HTMLElement; frost: number }) {
   }, [el]);
 
   // Ukuran & radius sudut panel (ukuran tanpa transformasi, dibulatkan supaya tidak sering dipasang ulang).
-  useEffect(() => {
+  useLayoutEffect(() => {
     const measure = () => {
       const w = Math.round(el.offsetWidth / 2) * 2;
       const h = Math.round(el.offsetHeight / 2) * 2;
@@ -145,7 +166,8 @@ function SurfaceGlass({ el, frost }: { el: HTMLElement; frost: number }) {
   }, [el]);
 
   const on = visible && ready && !!size && size.w >= 24 && size.h >= 24;
-  useEffect(() => {
+  // useLayoutEffect: kelas & lapisan dipasang di frame yang sama, jadi tidak ada frame "bening".
+  useLayoutEffect(() => {
     el.classList.toggle("has-liquid", on);
     // Lapisan kaca diposisikan absolut terhadap panel: panel yang static (mis. bilah atas di desktop)
     // dijadikan relative, kalau tidak kacanya bergeser ke tengah halaman.
@@ -162,29 +184,109 @@ function SurfaceGlass({ el, frost }: { el: HTMLElement; frost: number }) {
   }, [el, on]);
 
   if (!on || !size) return null;
-  // Panel fungsional (sidebar, topbar, dok, menu) dibiaskan kuat; kartu konten cukup lembut
-  // supaya sudut kartu kecil tidak terlihat "kotor".
+  // Panel fungsional (sidebar, topbar, dok, menu) dibiaskan kuat; kartu konten lembut.
   const functional = el.matches(FUNCTIONAL);
-  const large = size.w * size.h > 160000;
-  return createPortal(
+  return createPortal(<LiquidLayer w={size.w} h={size.h} r={size.r} strong={functional} blur={Math.max(4, frost * 30) + (photo ? 10 : 0)} />, el);
+}
+
+/* ------------------------------------------------------------------ */
+/* Peta pembiasan: dibuat sekali per ukuran panel, disimpan di cache.  */
+/* ------------------------------------------------------------------ */
+const mapCache = new Map<string, string>();
+
+/**
+ * Peta displacement untuk persegi panjang bersudut bulat w x h (radius r).
+ * Hanya pita tepi selebar `band` yang membiaskan (menarik isi dari arah dalam); bagian tengah
+ * netral (128) sehingga tengah panel bersih tanpa garis. Kanal R = geser X, B = geser Y.
+ */
+function displacementMapFor(w: number, h: number, r: number, band: number): string {
+  const key = `${w}x${h}x${r}x${band}`;
+  const hit = mapCache.get(key);
+  if (hit) return hit;
+  const k = Math.min(1, 320 / Math.max(w, h)); // resolusi peta (diregangkan halus oleh browser)
+  const cw = Math.max(8, Math.round(w * k));
+  const ch = Math.max(8, Math.round(h * k));
+  const canvas = document.createElement("canvas");
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return "";
+  const img = ctx.createImageData(cw, ch);
+  const hx = w / 2;
+  const hy = h / 2;
+  const rr = Math.min(r, hx, hy);
+  for (let y = 0; y < ch; y++) {
+    const py = ((y + 0.5) / ch) * h - hy;
+    for (let x = 0; x < cw; x++) {
+      const px = ((x + 0.5) / cw) * w - hx;
+      // Jarak bertanda ke tepi persegi bersudut bulat + arah normal ke luar.
+      const qx = Math.abs(px) - (hx - rr);
+      const qy = Math.abs(py) - (hy - rr);
+      let dist: number;
+      let nx: number;
+      let ny: number;
+      if (qx > 0 && qy > 0) {
+        const len = Math.hypot(qx, qy) || 1;
+        dist = rr - len;
+        nx = (qx / len) * Math.sign(px);
+        ny = (qy / len) * Math.sign(py);
+      } else if (qx > qy) {
+        dist = rr - qx;
+        nx = Math.sign(px);
+        ny = 0;
+      } else {
+        dist = rr - qy;
+        nx = 0;
+        ny = Math.sign(py);
+      }
+      // Kekuatan: 1 tepat di tepi, turun halus (smoothstep) ke 0 di ujung dalam pita.
+      const t = Math.max(0, Math.min(1, 1 - dist / band));
+      const f = t * t * (3 - 2 * t);
+      const o = (y * cw + x) * 4;
+      // Tarik isi dari arah dalam (negatif normal ke luar) => tepi tampak melengkung seperti lensa.
+      img.data[o] = 128 - nx * f * 127;
+      img.data[o + 1] = 128;
+      img.data[o + 2] = 128 - ny * f * 127;
+      img.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const url = canvas.toDataURL("image/png");
+  if (mapCache.size > 80) mapCache.clear();
+  mapCache.set(key, url);
+  return url;
+}
+
+function LiquidLayer({ w, h, r, strong, blur }: { w: number; h: number; r: number; strong: boolean; blur: number }) {
+  const id = `lg${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const band = strong ? Math.min(30, Math.min(w, h) / 3) : Math.min(18, Math.min(w, h) / 4);
+  const scale = strong ? 34 : 18;
+  const map = displacementMapFor(w, h, Math.round(r), Math.round(band));
+  if (!map) return null;
+  return (
     <div className="lg-layer" aria-hidden="true">
-      <LiquidGlass
-        key={`${size.w}x${size.h}x${size.r}`}
-        displacementScale={functional ? (large ? 60 : 80) : 26}
-        blurAmount={0.01 + frost * 0.4}
-        saturation={150}
-        aberrationIntensity={2}
-        elasticity={0}
-        cornerRadius={Math.round(size.r)}
-        padding="0"
-        mode="standard"
-        globalMousePos={DIAM}
-        mouseOffset={DIAM}
-        style={{ position: "absolute", top: "50%", left: "50%" }}
-      >
-        <div style={{ width: size.w, height: size.h }} />
-      </LiquidGlass>
-    </div>,
-    el
+      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+        <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+          <feImage href={map} x="0" y="0" width={w} height={h} preserveAspectRatio="none" result="MAP" />
+          {/* Aberasi warna tipis: tiap kanal dibiaskan sedikit berbeda, hanya terasa di tepi. */}
+          <feDisplacementMap in="SourceGraphic" in2="MAP" scale={scale} xChannelSelector="R" yChannelSelector="B" result="DR" />
+          <feColorMatrix in="DR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="R" />
+          <feDisplacementMap in="SourceGraphic" in2="MAP" scale={scale * 0.92} xChannelSelector="R" yChannelSelector="B" result="DG" />
+          <feColorMatrix in="DG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="G" />
+          <feDisplacementMap in="SourceGraphic" in2="MAP" scale={scale * 0.84} xChannelSelector="R" yChannelSelector="B" result="DB" />
+          <feColorMatrix in="DB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="B" />
+          <feBlend in="R" in2="G" mode="screen" result="RG" />
+          <feBlend in="RG" in2="B" mode="screen" />
+        </filter>
+      </svg>
+      <span
+        className="lg-warp"
+        style={{
+          WebkitBackdropFilter: `blur(${blur.toFixed(1)}px) saturate(150%)`,
+          backdropFilter: `blur(${blur.toFixed(1)}px) saturate(150%)`,
+          filter: `url(#${id})`
+        }}
+      />
+    </div>
   );
 }

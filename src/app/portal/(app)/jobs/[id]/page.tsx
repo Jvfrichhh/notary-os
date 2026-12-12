@@ -74,7 +74,7 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
               reviewStatus: true,
               reviewNote: true,
               reviewedAt: true,
-              attachedDocument: { select: { id: true, fileName: true, uploadedAt: true, uploadedByClientAccountId: true } }
+              attachedDocument: { select: { id: true, fileName: true, uploadedAt: true, uploadedByClientAccountId: true, status: true } }
             },
             orderBy: { label: "asc" }
           }
@@ -218,7 +218,8 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
               const accepted = item.status === "COMPLETE";
               const review = accepted ? "ACCEPTED" : item.reviewStatus; // COMPLETE oleh kantor = diterima
               const canUpload = !accepted && !jobClosed;
-              const doc = item.attachedDocument;
+              // Dokumen yang dihapus/diarsipkan kantor tidak ditampilkan ke klien.
+              const doc = item.attachedDocument?.status === "ACTIVE" ? item.attachedDocument : null;
               return (
                 <li key={item.id} className="py-3 text-sm">
                   <div className="flex items-start gap-3">

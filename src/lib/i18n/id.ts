@@ -43,7 +43,7 @@ export const id = {
     tagline: "Kantor Notaris & PPAT"
   },
   topbar: {
-    searchPlaceholder: "Cari klien, pekerjaan, nomor akta...",
+    searchPlaceholder: "Cari apa saja: klien, NIK, telepon, nomor akta, dokumen...",
     noResults: "Tidak ada hasil untuk \"{q}\".",
     notifications: "Notifikasi",
     toLight: "Ganti ke mode terang",

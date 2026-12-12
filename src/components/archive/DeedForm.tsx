@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
+import { suggestDeedNumber } from "@/app/(dashboard)/jobs/[id]/deeds/actions";
 import Link from "next/link";
 import type { ArchiveFormState } from "@/app/(dashboard)/archive/actions";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
@@ -52,6 +54,13 @@ export function DeedForm({ action, clients, jobs, notaries, lockedClient, locked
   const tp = usePhrase();
   const [state, formAction] = useFormState(action, initialState);
   const errors = state.errors ?? {};
+  // Nomor akta berulang tiap bulan: saat tanggal dipilih, sarankan nomor berikutnya bulan itu.
+  const [nomor, setNomor] = useState("");
+  const changeDate = async (v: string) => {
+    if (!v) return;
+    const next = await suggestDeedNumber(v).catch(() => "");
+    if (next) setNomor(next);
+  };
 
   return (
     <form action={formAction} className="space-y-4">
@@ -64,14 +73,15 @@ export function DeedForm({ action, clients, jobs, notaries, lockedClient, locked
           <label className="mb-1 block text-sm font-medium text-foreground">
             {tp("Nomor Akta")} <span className="text-status-overdue">*</span>
           </label>
-          <input name="deedNumber" required className={fieldClass} placeholder={tp("cth. 124/2026")} />
+          <input name="deedNumber" required inputMode="numeric" value={nomor} onChange={(e) => setNomor(e.target.value)} className={fieldClass} placeholder={tp("cth. 15")} />
+          <p className="mt-1 text-xs text-muted-foreground">{tp("Nomor akta bulan ini saja (mulai 1 lagi tiap bulan); terisi otomatis setelah tanggal dipilih.")}</p>
           {errors.deedNumber?.length ? <p className="mt-1 text-xs text-status-overdue">{errors.deedNumber[0]}</p> : null}
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium text-foreground">
             {tp("Tanggal Akta")} <span className="text-status-overdue">*</span>
           </label>
-          <input type="date" name="deedDate" required className={fieldClass} />
+          <input type="date" name="deedDate" required className={fieldClass} onChange={(e) => void changeDate(e.target.value)} />
           {errors.deedDate?.length ? <p className="mt-1 text-xs text-status-overdue">{errors.deedDate[0]}</p> : null}
         </div>
       </div>

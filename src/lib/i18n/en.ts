@@ -36,7 +36,7 @@ export const en: Dict = {
     tagline: "Notary & PPAT Office"
   },
   topbar: {
-    searchPlaceholder: "Search clients, matters, deed numbers...",
+    searchPlaceholder: "Search anything: clients, ID numbers, phones, deed numbers, documents...",
     noResults: "No results for \"{q}\".",
     notifications: "Notifications",
     toLight: "Switch to light mode",

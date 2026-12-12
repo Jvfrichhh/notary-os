@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
+import { canonicalDeedNumber } from "@/lib/deeds/numbering";
 
 // Seluruh domain Lemari Arsip (Deed/Minuta/Salinan/Grosse/Kutipan) dipagari
 // pakai permission edit_minuta yang SUDAH ADA -- bukan permission baru
@@ -55,8 +56,13 @@ export async function createDeed(_prevState: ArchiveFormState, formData: FormDat
   if (!parsed.success) return { errors: parsed.error.flatten().fieldErrors };
   const data = parsed.data;
 
+  // Nomor akta berulang tiap bulan: disimpan baku "nomor/MM/YYYY" (sama dengan akta dari draft),
+  // jadi nomor 15 bulan Desember dan nomor 15 bulan Januari tidak bentrok.
+  const canonical = canonicalDeedNumber(data.deedNumber, data.deedDate);
+  if (!canonical) return { errors: { deedNumber: ["Nomor akta harus berupa angka, mis. 15."] } };
+  data.deedNumber = canonical;
   const existing = await prisma.deed.findUnique({ where: { deedNumber: data.deedNumber } });
-  if (existing) return { formError: `Nomor akta ${data.deedNumber} sudah dipakai.` };
+  if (existing) return { formError: `Nomor akta ${data.deedNumber.split("/")[0]} untuk bulan ini sudah dipakai.` };
 
   let deed;
   try {

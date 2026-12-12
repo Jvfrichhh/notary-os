@@ -533,3 +533,83 @@ export async function markDeedCorrectionDelivered(correctionId: string) {
   await writeAuditLog({ userId: user.id, action: "deed_correction_delivered", entityType: "Deed", entityId: row.deedId, newValue: { correctionId } });
   revalidatePath(`/archive/deed/${row.deedId}`);
 }
+
+// ---------------------------------------------------------------------------
+// Input akta lama (akta yang dibuat sebelum memakai aplikasi): catat nomor, tanggal, dan jenis
+// akta langsung dari pekerjaannya. Bisa satu per satu (halaman pekerjaan) atau banyak sekaligus
+// (Lemari Arsip > Input Akta Lama). Opsional: tandai pekerjaannya selesai tanpa pemberitahuan klien.
+// ---------------------------------------------------------------------------
+
+export interface OldDeedEntry {
+  jobId: string;
+  nomor: string;
+  tanggal: string;
+  jenis: string;
+}
+
+export interface OldDeedResult {
+  ok?: string;
+  error?: string;
+  /** Baris yang gagal: jobId -> alasan. */
+  failed?: Record<string, string>;
+}
+
+export async function recordOldDeeds(entries: OldDeedEntry[], markCompleted: boolean): Promise<OldDeedResult> {
+  const user = await requireUser();
+  await assertPermission(user.id, EDIT_ARCHIVE);
+  const list = entries.filter((e) => e && e.jobId && String(e.nomor ?? "").trim()).slice(0, 300);
+  if (!list.length) return { error: "Isi nomor akta minimal satu baris." };
+  const failed: Record<string, string> = {};
+  let saved = 0;
+  const seen = new Set<string>();
+  for (const e of list) {
+    const tanggal = String(e.tanggal ?? "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+      failed[e.jobId] = "Tanggal akta wajib diisi.";
+      continue;
+    }
+    const deedNumber = canonicalDeedNumber(e.nomor, tanggal);
+    if (!deedNumber) {
+      failed[e.jobId] = "Nomor akta harus angka.";
+      continue;
+    }
+    if (seen.has(deedNumber)) {
+      failed[e.jobId] = `Nomor ${deedNumber.split("/")[0]} dipakai dua kali di bulan yang sama.`;
+      continue;
+    }
+    seen.add(deedNumber);
+    const job = await prisma.job.findUnique({ where: { id: e.jobId }, select: { id: true, clientId: true, recordStatus: true, serviceType: { select: { name: true } } } });
+    if (!job || job.recordStatus === "TRASHED") {
+      failed[e.jobId] = "Pekerjaan tidak ditemukan.";
+      continue;
+    }
+    if (await prisma.deed.findUnique({ where: { deedNumber }, select: { id: true } })) {
+      failed[e.jobId] = `Nomor ${deedNumber.split("/")[0]} bulan ${deedNumber.slice(deedNumber.indexOf("/") + 1)} sudah ada di arsip.`;
+      continue;
+    }
+    const jenis = String(e.jenis ?? "").trim() || job.serviceType?.name || "Akta";
+    try {
+      const deed = await prisma.deed.create({
+        data: { deedNumber, deedDate: new Date(`${tanggal}T00:00:00+07:00`), deedType: jenis, clientId: job.clientId, jobId: job.id, status: "DONE" }
+      });
+      await writeAuditLog({ userId: user.id, action: "deed_created", entityType: "Deed", entityId: deed.id, newValue: { deedNumber, deedType: jenis, via: "Input akta lama" } });
+      if (markCompleted) {
+        const before = await prisma.job.findUnique({ where: { id: job.id }, select: { status: true } });
+        if (before && before.status !== "COMPLETED" && before.status !== "CANCELLED") {
+          await prisma.job.update({ where: { id: job.id }, data: { status: "COMPLETED", completionDate: new Date(`${tanggal}T00:00:00+07:00`) } });
+          await writeAuditLog({ userId: user.id, action: "job_bulk_cleanup", entityType: "Job", entityId: job.id, previousValue: { status: before.status }, newValue: { status: "COMPLETED", via: "Input akta lama" } });
+        }
+      }
+      saved++;
+    } catch {
+      failed[e.jobId] = "Gagal menyimpan (nomor mungkin baru saja dipakai). Coba lagi.";
+    }
+  }
+  revalidatePath("/", "layout");
+  const nFail = Object.keys(failed).length;
+  return {
+    ok: saved ? `${saved} akta tercatat${markCompleted ? " dan pekerjaannya ditandai selesai" : ""}.` : undefined,
+    error: nFail ? `${nFail} baris belum tersimpan. Periksa tanda merah.` : undefined,
+    failed
+  };
+}

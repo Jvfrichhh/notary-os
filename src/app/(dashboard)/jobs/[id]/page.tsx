@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { TrashButton } from "@/components/trash/TrashButton";
+import { QuickDeedForm } from "@/components/archive/QuickDeedForm";
 import { linkJobCompany } from "@/app/(dashboard)/companies/actions";
 import { holdersOf, totalShares } from "@/lib/companies";
 import { WhatsAppMenu } from "@/components/common/WhatsAppMenu";
@@ -103,7 +104,7 @@ export default async function JobDetailPage(props: Async<{
       },
       payments: { where: { recordStatus: { not: "TRASHED" } } },
       documents: { where: { status: { not: "TRASHED" } } },
-      deeds: { orderBy: { createdAt: "desc" } },
+      deeds: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" } },
       ppatDeeds: { orderBy: { createdAt: "desc" }, select: { id: true, deedNumber: true, deedType: true, deedDate: true, submittedToBpnAt: true } },
       ppatStages: true
     }
@@ -899,9 +900,9 @@ export default async function JobDetailPage(props: Async<{
             <Card>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-foreground">{tp("Akta (")}{job.deeds.length})</h2>
-                {canEditArchive && job.deedDrafts.length === 0 && (
-                  <Link href={`/archive/deed/new?jobId=${job.id}`} className="text-xs font-medium text-primary hover:underline">
-                    {tp("+ Catat akta manual")}
+                {canEditArchive && (
+                  <Link href="/archive/old-deeds" className="text-xs font-medium text-primary hover:underline">
+                    {tp("Input banyak akta lama")}
                   </Link>
                 )}
               </div>
@@ -912,13 +913,14 @@ export default async function JobDetailPage(props: Async<{
                   {job.deeds.map((deed) => (
                     <li key={deed.id} className="flex items-center justify-between gap-3 py-2">
                       <Link href={`/archive/deed/${deed.id}`} className="min-w-0 break-words text-foreground hover:underline">
-                        {deed.deedNumber} — {deed.deedType}
+                        {tp("No.")} {deed.deedNumber.split("/")[0]} — {deed.deedType}
                       </Link>
                       <span className="shrink-0 text-xs text-muted-foreground">{formatDate(deed.deedDate)}</span>
                     </li>
                   ))}
                 </ul>
               )}
+              {canEditArchive && <QuickDeedForm jobId={job.id} defaultJenis={job.serviceType?.name ?? ""} jobOpen={job.status !== "COMPLETED" && job.status !== "CANCELLED"} />}
             </Card>
           )}
         </div>

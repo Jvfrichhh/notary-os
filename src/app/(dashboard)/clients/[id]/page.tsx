@@ -39,6 +39,36 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
   const canBill = await userHasPermission(user.id, PERMISSIONS.EDIT_FINANCE);
   // Catatan pelaporan PPATK bersifat rahasia: hanya pemegang izin log audit (Notaris/Admin).
   const canSeePpatk = await userHasPermission(user.id, PERMISSIONS.VIEW_AUDIT_LOG);
+  // Nomor akta milik klien (akta notaris, akta PPAT, wasiat), juga akta dari pekerjaan klien ini.
+  const notTrashed = { not: "TRASHED" as const };
+  const [aktaNotaris, aktaPpat, aktaWasiat] = await Promise.all([
+    prisma.deed.findMany({
+      where: { recordStatus: notTrashed, OR: [{ clientId: params.id }, { job: { clientId: params.id } }] },
+      orderBy: { deedDate: "desc" },
+      take: 100,
+      select: { id: true, deedNumber: true, deedDate: true, deedType: true, jobId: true }
+    }),
+    prisma.ppatDeed.findMany({
+      where: { recordStatus: notTrashed, OR: [{ clientId: params.id }, { job: { clientId: params.id } }] },
+      orderBy: { deedDate: "desc" },
+      take: 100,
+      select: { id: true, deedNumber: true, deedDate: true, deedType: true, jobId: true }
+    }),
+    prisma.wasiat.findMany({
+      where: { recordStatus: notTrashed, clientId: params.id, deedNumber: { not: null } },
+      orderBy: { date: "desc" },
+      take: 50,
+      select: { id: true, deedNumber: true, date: true, wasiatType: true, jobId: true }
+    })
+  ]);
+  const semuaAkta = [
+    ...aktaNotaris.map((d) => ({ key: `d-${d.id}`, href: `/archive/deed/${d.id}`, nomor: d.deedNumber.split("/")[0], tanggal: d.deedDate, jenis: d.deedType, jobId: d.jobId, ppat: false })),
+    ...aktaPpat.map((d) => ({ key: `p-${d.id}`, href: `/ppat/${d.id}`, nomor: d.deedNumber, tanggal: d.deedDate, jenis: d.deedType, jobId: d.jobId, ppat: true })),
+    ...aktaWasiat.map((w) => ({ key: `w-${w.id}`, href: `/wasiat/${w.id}`, nomor: w.deedNumber ?? "", tanggal: w.date, jenis: w.wasiatType ? `Wasiat (${w.wasiatType})` : "Wasiat", jobId: w.jobId, ppat: false }))
+  ].sort((a, b) => (b.tanggal?.getTime() ?? 0) - (a.tanggal?.getTime() ?? 0));
+  const aktaPerJob = new Map<string, typeof semuaAkta>();
+  for (const a of semuaAkta) if (a.jobId) aktaPerJob.set(a.jobId, [...(aktaPerJob.get(a.jobId) ?? []), a]);
+
   const ppatkReports = canSeePpatk ? await prisma.ppatkReport.findMany({ where: { clientId: params.id }, orderBy: { reportedAt: "desc" } }) : [];
   const hariIni = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
 
@@ -148,6 +178,27 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
           </div>
           <InfoRow label={tp("Kota")} value={client.city} />
           <InfoRow label={tp("NPWP")} value={client.npwp} />
+          <div className="col-span-2 sm:col-span-4">
+            <p className="text-xs text-muted-foreground">{tp("Nomor Akta")}</p>
+            {semuaAkta.length ? (
+              <ul className="mt-1 flex flex-wrap gap-2">
+                {semuaAkta.map((a) => (
+                  <li key={a.key}>
+                    <Link href={a.href} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs hover:bg-muted" title={a.jenis}>
+                      <span className="font-semibold text-foreground">
+                        {a.ppat ? tp("PPAT No.") : tp("No.")} {a.nomor}
+                      </span>
+                      <span className="text-muted-foreground">
+                        · {a.tanggal ? formatDate(a.tanggal) : "-"} · {a.jenis}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">{tp("Belum ada akta.")}</p>
+            )}
+          </div>
           <InfoRow label={tp("Pekerjaan")} value={client.occupation} />
           <InfoRow label={tp("Status Perkawinan")} value={client.maritalStatus} />
           {client.companyName && <InfoRow label={tp("Perusahaan")} value={client.companyName} />}
@@ -293,6 +344,11 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
                   <div className="min-w-0">
                     <p className="font-medium text-foreground">{j.jobNumber}</p>
                     <p className="line-clamp-1 text-xs text-muted-foreground">{j.description ?? "-"}</p>
+                    {(aktaPerJob.get(j.id) ?? []).length > 0 && (
+                      <p className="text-xs font-medium text-primary">
+                        {(aktaPerJob.get(j.id) ?? []).map((a) => `${a.ppat ? "PPAT " : ""}${tp("Akta No.")} ${a.nomor}${a.tanggal ? ` (${formatDate(a.tanggal)})` : ""}`).join(", ")}
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">{tp(formatStatusLabel(j.status))}</span>

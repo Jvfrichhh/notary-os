@@ -1102,4 +1102,8 @@ export const PHRASES_EN: Record<string, string> = {
   "Isi Tempat Sampah terhapus permanen otomatis setelah 30 hari.": "Items in the Trash are permanently deleted automatically after 30 days.",
   "terhapus otomatis dalam": "auto-deleted in",
   "hari": "days",
+  "PPAT No.": "PPAT No.",
+  "No.": "No.",
+  "Belum ada akta.": "No deeds yet.",
+  "Akta No.": "Deed No.",
 };

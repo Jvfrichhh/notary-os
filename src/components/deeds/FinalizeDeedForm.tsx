@@ -31,7 +31,8 @@ export function FinalizeDeedForm({
   ppat = false,
   blanks = 0,
   review = "none",
-  pajakBelum = []
+  pajakBelum = [],
+  pmpjHref = null
 }: {
   draftId: string;
   defaultNomor: string;
@@ -46,6 +47,8 @@ export function FinalizeDeedForm({
   review?: "none" | "waiting" | "approved" | "changes" | "outdated";
   /** Akta PPAT: tahap validasi pajak (PPh/BPHTB) yang belum ditandai selesai. */
   pajakBelum?: string[];
+  /** PMPJ klien belum diisi: tautan ke halaman edit klien. */
+  pmpjHref?: string | null;
 }) {
   const tp = usePhrase();
   const [state, action] = useFormState(finalizeDeedDraft.bind(null, draftId), {} as FinalizeState);
@@ -97,7 +100,7 @@ export function FinalizeDeedForm({
           {plannedTanggal && tp(" Rencana tanggal di draft: {0}.", [plannedTanggal])}
         </p>
       </div>
-      {(blanks > 0 || pajakBelum.length > 0 || (review !== "none" && review !== "approved")) && (
+      {(blanks > 0 || pajakBelum.length > 0 || !!pmpjHref || (review !== "none" && review !== "approved")) && (
         <div role="alert" className="space-y-2 rounded-md border border-status-overdue/40 bg-status-overdue/10 px-3 py-2.5">
           <p className="text-sm font-bold text-foreground">{tp("Periksa dulu sebelum mengesahkan")}</p>
           {blanks > 0 && (
@@ -105,6 +108,16 @@ export function FinalizeDeedForm({
               <input type="checkbox" name="abaikanKosong" className="mt-1" />
               <span>
                 {tp("Masih ada")} <strong>{blanks} {tp("isian kosong")}</strong> {tp("yang tercetak [...] di akta. Centang hanya bila isian itu memang sengaja dikosongkan.")}
+              </span>
+            </label>
+          )}
+          {pmpjHref && (
+            <label className="flex items-start gap-2 text-sm text-foreground">
+              <input type="checkbox" name="abaikanPmpj" className="mt-1" />
+              <span>
+                <strong>{tp("PMPJ klien belum diisi")}</strong>{" "}
+                (<a href={pmpjHref} target="_blank" className="font-medium text-primary hover:underline">{tp("lengkapi di data klien")}</a>).{" "}
+                {tp("Centang hanya bila formulir PMPJ sudah diisi di kertas dan akan dimasukkan menyusul.")}
               </span>
             </label>
           )}

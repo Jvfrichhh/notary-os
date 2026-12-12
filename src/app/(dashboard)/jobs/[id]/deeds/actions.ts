@@ -361,7 +361,13 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
       }
     }
   }
-  const pengaman = { isianKosong: kosong, persetujuanKlien: persetujuan, pajakBelum };
+  // PMPJ (Permenkumham 9/2017): data pengenalan pengguna jasa harus sudah diisi sebelum akta disahkan.
+  const klien = await prisma.client.findUnique({ where: { id: draft.job.clientId }, select: { pmpjUpdatedAt: true, riskLevel: true } });
+  const pmpjBelum = !klien?.pmpjUpdatedAt;
+  if (pmpjBelum && formData.get("abaikanPmpj") !== "on") {
+    return { error: "PMPJ klien belum diisi (sumber dana, tujuan transaksi, pemilik manfaat, tingkat risiko). Lengkapi di halaman klien > Edit, atau centang konfirmasi PMPJ." };
+  }
+  const pengaman = { isianKosong: kosong, persetujuanKlien: persetujuan, pajakBelum, pmpjBelum };
 
   // Akta PPAT: nomor urut per tahun di Buku Daftar Akta PPAT (bukan repertorium notaris).
   if (template.ppat) {

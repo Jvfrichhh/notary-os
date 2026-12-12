@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { TrashButton } from "@/components/trash/TrashButton";
+import { WhatsAppMenu } from "@/components/common/WhatsAppMenu";
+import { jobTemplates, waNumber } from "@/lib/whatsapp";
+import { portalOrigin } from "@/lib/hosts";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -145,6 +148,19 @@ export default async function JobDetailPage(props: Async<{
   const covernoteItems = isNotary ? await suggestCovernoteItems(job.id) : [];
   // Jadwal tanda tangan / pertemuan untuk pekerjaan ini (yang akan datang dulu).
   const appointments = await prisma.appointment.findMany({ where: { jobId: job.id, recordStatus: "ACTIVE" }, orderBy: [{ date: "asc" }, { time: "asc" }] });
+  // Pesan WhatsApp siap kirim untuk klien pekerjaan ini.
+  const hariIniWa = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const nextAppt = appointments.find((a) => a.date.toISOString().slice(0, 10) >= hariIniWa) ?? null;
+  const sapaan = job.client.clientType && /badan|pt|cv|yayasan|perusahaan|koperasi/i.test(job.client.clientType) ? `Bapak/Ibu pengurus ${job.client.companyName ?? job.client.fullName}` : `Bapak/Ibu ${job.client.fullName}`;
+  const waTemplates = jobTemplates({
+    sapaan,
+    layanan: job.serviceType?.name ?? job.description ?? "pekerjaan Anda",
+    nomor: job.jobNumber,
+    dokumenKurang: job.checklists.flatMap((c) => c.items.filter((i) => i.isRequired && i.status === "MISSING").map((i) => i.label)).slice(0, 15),
+    jadwal: nextAppt ? { judul: nextAppt.title, tanggal: formatDate(nextAppt.date), jam: nextAppt.time } : null,
+    sisaTagihan: job.payments.reduce((n, p) => n + Number(p.remainingAmount ?? 0), 0),
+    portalUrl: portalOrigin() ? `${portalOrigin()}/portal` : null
+  });
   const todayStart = getJakartaTodayDate();
   // Dokumen asli klien yang dititipkan ke kantor untuk pekerjaan ini.
   const originals = await prisma.originalDocument.findMany({ where: { jobId: job.id }, orderBy: { receivedAt: "asc" } });
@@ -237,6 +253,7 @@ export default async function JobDetailPage(props: Async<{
           <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
             {tp(formatStatusLabel(job.status))}
           </span>
+          <WhatsAppMenu number={waNumber(job.client.phone)} templates={waTemplates} editHref={canEdit ? `/clients/${job.client.id}/edit` : undefined} />
           {canTrashJob && <TrashButton type="job" id={job.id} compact />}
         </div>
       </div>

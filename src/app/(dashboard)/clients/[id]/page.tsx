@@ -1,4 +1,6 @@
 import { TrashButton } from "@/components/trash/TrashButton";
+import { WhatsAppMenu } from "@/components/common/WhatsAppMenu";
+import { KANTOR, waNumber } from "@/lib/whatsapp";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Pencil, Archive, RotateCcw } from "lucide-react";
@@ -96,6 +98,18 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
               {tp("Edit")}
             </Link>
           )}
+          <WhatsAppMenu
+            number={waNumber(client.phone)}
+            editHref={canEdit ? `/clients/${client.id}/edit` : undefined}
+            templates={[
+              {
+                key: "data",
+                label: "Minta kelengkapan data",
+                text: `Yth. Bapak/Ibu ${client.fullName},\n\nUntuk kelengkapan administrasi di kantor kami, mohon kesediaannya mengirimkan foto KTP${client.npwp ? "" : ", NPWP"} dan informasi sumber dana serta tujuan transaksi (formulir Prinsip Mengenali Pengguna Jasa).\n\nTerima kasih.\n${KANTOR}`
+              },
+              { key: "sapa", label: "Pesan umum", text: `Yth. Bapak/Ibu ${client.fullName},\n\n\n\nTerima kasih.\n${KANTOR}` }
+            ]}
+          />
           {canDelete && <TrashButton type="client" id={client.id} />}
           {canDelete && client.status === "ACTIVE" && (
             <form action={archiveClient.bind(null, client.id)}>

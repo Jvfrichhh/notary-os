@@ -45,7 +45,7 @@ export default async function DeedDraftPage(props: Async<{
           jobNumber: true,
           status: true,
           notes: true,
-          client: { select: { fullName: true, _count: { select: { accounts: { where: { isActive: true } } } } } }
+          client: { select: { id: true, fullName: true, pmpjUpdatedAt: true, _count: { select: { accounts: { where: { isActive: true } } } } } }
         }
       },
       reviews: { orderBy: { sharedAt: "desc" }, take: 1 },
@@ -230,6 +230,7 @@ export default async function DeedDraftPage(props: Async<{
           ppat={isPpat}
           blanks={blanks}
           pajakBelum={pajakBelum}
+          pmpjHref={draft.job.client.pmpjUpdatedAt ? null : `/clients/${draft.job.client.id}/edit`}
           review={review}
           plannedTanggal={typeof data.tanggalAkta === "string" && data.tanggalAkta !== todayJakarta ? data.tanggalAkta : undefined}
         />

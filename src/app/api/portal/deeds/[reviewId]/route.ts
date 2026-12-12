@@ -1,3 +1,4 @@
+import { withOfficeIdentity } from "@/lib/officeSettings";
 import { NextResponse } from "next/server";
 import { getPortalPrincipal } from "@/lib/portalSession";
 import { prisma } from "@/lib/prisma";
@@ -34,7 +35,7 @@ export async function GET(_req: Request, ctx: Async<{ params: { reviewId: string
   if (latest?.id !== review.id || draftHash(review.draft.data) !== review.dataHash) {
     return NextResponse.json({ error: "Draft sedang diperbarui kantor; tunggu versi terbaru dibagikan." }, { status: 409 });
   }
-  const { buffer } = renderDeed(template, (review.draft.data ?? {}) as DeedData, "minuta", { notes: false });
+  const { buffer } = renderDeed(template, await withOfficeIdentity((review.draft.data ?? {}) as DeedData), "minuta", { notes: false });
   const fileName = `Draft_${template.title.replace(/[^A-Za-z0-9]+/g, "_")}_${review.draft.job.jobNumber}.docx`;
   return new NextResponse(new Uint8Array(buffer), {
     headers: {

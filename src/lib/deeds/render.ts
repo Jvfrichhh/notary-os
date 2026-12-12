@@ -1,6 +1,6 @@
 import { blocksToLines, paginate } from "./layout";
 import { buildDocx, type ExtraSheet, type Variant } from "./docx";
-import { NOTARIS, namaLengkap, person, resolvePenghadap, sebutanSingkat, str, tandaTanganMinuta, tandaTanganSalinan } from "./common";
+import { namaLengkap, namaPenandatanganNotaris, penggantiOf, person, resolvePenghadap, sebutanSingkat, str, tandaTanganMinuta, tandaTanganSalinan } from "./common";
 import { tanggalHuruf, tanggalSingkat } from "./words";
 import { buildPpatDocx, type PpatVariant } from "./ppatDoc";
 import { PPAT } from "./common";
@@ -89,7 +89,12 @@ export function renderDeed(
       ? { ...b, text: `${b.text.startsWith("Para") ? "Para penghadap" : "Penghadap"} diperkenalkan kepada saya, Notaris, oleh dua orang saksi pengenal, yaitu ${str(data.saksiPengenal).replace(/[\s.;]+$/, "") || "[...]"}.` }
       : b
   );
-  const blocks = resolvePenghadap(built, template.signers(data).length);
+  // Akta oleh Notaris Pengganti: "saya, Notaris" menjadi "saya, Notaris Pengganti" di seluruh badan akta.
+  const pengganti = !!penggantiOf(data);
+  const byJabatan = pengganti
+    ? built.map((b) => ("text" in b && typeof b.text === "string" ? { ...b, text: b.text.replace(/saya, Notaris(?! Pengganti)/g, "saya, Notaris Pengganti") } : b))
+    : built;
+  const blocks = resolvePenghadap(byJabatan, template.signers(data).length);
   const { title, body, closingIndex } = blocksToLines(blocks);
   // Penerjemah resmi turut menandatangani akta.
   const penerjemah = person(data.penerjemah);
@@ -98,7 +103,7 @@ export function renderDeed(
   const signers = adaPenerjemah ? [...baseSigners, penerjemah] : baseSigners;
   const baseLabels = template.signerLabels?.(data) ?? [];
   const labels = adaPenerjemah ? [...baseSigners.map((_, i) => baseLabels[i] || "Penghadap,"), "Penerjemah,"] : baseLabels;
-  const sig = variant === "minuta" ? tandaTanganMinuta(signers, labels) : tandaTanganSalinan();
+  const sig = variant === "minuta" ? tandaTanganMinuta(signers, labels) : tandaTanganSalinan(data);
   const lines = paginate(title, body, closingIndex, sig.lines, sig.minLines);
 
   const placeholders = body.reduce((n, l) => n + l.segs.reduce((m, s) => m + (s.text.match(/\[\.\.\.\]/g)?.length ?? 0), 0), 0);
@@ -125,7 +130,7 @@ export function renderDeed(
           objek: template.subject?.(data) ?? "",
           nomorAkta: str(data.nomorAkta) || "[...]",
           tanggalAkta: tanggalHuruf(str(data.tanggalAkta)),
-          notaris: NOTARIS.namaSingkat,
+          notaris: namaPenandatanganNotaris(data).nama,
           // Lembar sidik jari hanya untuk penghadap (penerjemah tidak ikut).
           penghadap: baseSigners.map((p, i) => ({
             sebutan: sebutanSingkat(p),

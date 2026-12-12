@@ -17,6 +17,7 @@ import { fromDateInput } from "@/lib/format";
 import { createStatutoryTasks } from "@/lib/compliance/statutory";
 import { draftHash, reviewState } from "@/lib/deeds/review";
 import { renderDeed } from "@/lib/deeds/render";
+import { withOfficeIdentity } from "@/lib/officeSettings";
 import { stagesFor } from "@/lib/ppatStages";
 import { personFromClient, type PrefillContext } from "@/lib/deeds/types";
 import { createClientNotification } from "@/lib/clientNotifications";
@@ -434,7 +435,9 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
   }
 
   // 1. Kunci nomor & tanggal final ke isian draft, lalu buat file final.
-  const data = { ...((draft.data ?? {}) as Record<string, unknown>), nomorAkta: String(Number(nomor)), tanggalAkta: tanggal };
+  // Notaris Pengganti (bila tanggal akta di masa cuti) ikut dikunci, supaya file yang dibuat ulang
+  // kelak tetap memakai pejabat yang menandatangani, walau pengaturan cuti sudah berubah.
+  const data = await withOfficeIdentity({ ...((draft.data ?? {}) as Record<string, unknown>), nomorAkta: String(Number(nomor)), tanggalAkta: tanggal });
   const lock = await prisma.deedDraft.update({ where: { id: draftId }, data: { data: data as Prisma.InputJsonValue, updatedById: user.id }, select: { updatedAt: true } });
   const vault = await syncDraftToVault(draftId, user.id, { final: true });
   if (!vault.error && !(await unchangedSince(draftId, lock.updatedAt))) vault.error = CHANGED_DURING_FINALIZE;

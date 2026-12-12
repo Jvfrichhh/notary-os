@@ -1,3 +1,4 @@
+import { withOfficeIdentity } from "@/lib/officeSettings";
 import { prisma } from "@/lib/prisma";
 import { getFileStorage } from "@/lib/storage";
 import { writeAuditLog } from "@/lib/audit";
@@ -34,7 +35,7 @@ export async function syncDraftToVault(
   let saved = 0;
   try {
     for (const variant of ["minuta", "salinan"] as const) {
-      const { buffer } = renderDeed(template, (draft.data ?? {}) as DeedData, variant);
+      const { buffer } = renderDeed(template, await withOfficeIdentity((draft.data ?? {}) as DeedData), variant);
       const label = variantLabels(template)[variant].replace(/ /g, "_");
       const fileName = `${label}_${template.title.replace(/[^A-Za-z0-9]+/g, "_")}_${draft.job.jobNumber}.docx`;
       const tag = marker(draft.id, variant);

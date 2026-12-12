@@ -1,3 +1,4 @@
+import { withOfficeIdentity } from "@/lib/officeSettings";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -35,7 +36,7 @@ export async function GET(_req: Request, ctx: Async<{ params: { draftId: string;
     return NextResponse.json({ error: "Akta yang sudah disahkan hanya bisa diunduh oleh Notaris." }, { status: 403 });
   }
 
-  const { buffer } = renderDeed(template, (draft.data ?? {}) as DeedData, variant);
+  const { buffer } = renderDeed(template, await withOfficeIdentity((draft.data ?? {}) as DeedData), variant);
   const label = (variantLabels(template)[variant] ?? "Salinan").replace(/ /g, "_");
   const fileName = `${label}_${template.title.replace(/[^A-Za-z0-9]+/g, "_")}_${draft.job.jobNumber}.docx`;
   return new NextResponse(new Uint8Array(buffer), {

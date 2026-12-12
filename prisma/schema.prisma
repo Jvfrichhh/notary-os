@@ -1146,3 +1146,13 @@ model TrashItem {
   @@index([trashedAt])
   @@map("trash_items")
 }
+
+/// Pengaturan kantor (kunci -> nilai JSON), mis. "notarisPengganti".
+model OfficeSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("office_settings")
+}

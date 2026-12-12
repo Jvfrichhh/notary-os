@@ -103,6 +103,29 @@ export function resolvePenghadap<T extends { t: string; text?: string }>(blocks:
   );
 }
 
+/** Notaris Pengganti (Pasal 1 angka 3 & Pasal 33 UUJN) yang menjalankan jabatan saat Notaris cuti. */
+export interface NotarisPengganti {
+  nama: string;
+  gelarLengkap?: string;
+  gelarSingkat?: string;
+  skPejabat?: string;
+  skNomor?: string;
+  skTanggal?: string;
+}
+
+/** Notaris Pengganti untuk akta ini (diisi otomatis dari Pengaturan bila tanggal akta jatuh di masa cuti). */
+export function penggantiOf(data: DeedData): NotarisPengganti | null {
+  const p = data.notarisPengganti as NotarisPengganti | undefined;
+  return p && typeof p === "object" && str(p.nama) ? p : null;
+}
+
+/** Nama penanda tangan di blok tanda tangan / lembar sidik jari. */
+export function namaPenandatanganNotaris(data: DeedData): { jabatan: string; nama: string } {
+  const p = penggantiOf(data);
+  if (!p) return { jabatan: NOTARIS.kedudukan, nama: NOTARIS.namaSingkat };
+  return { jabatan: "Notaris Pengganti,", nama: `${str(p.nama).toUpperCase()}${str(p.gelarSingkat) ? `, ${str(p.gelarSingkat)}` : ""}` };
+}
+
 /** "-Pada hari ini ..." + "-Hadir menghadap kepada saya ..." (kepala akta standar kantor). */
 export function pembuka(data: DeedData): Block[] {
   const tgl = str(data.tanggalAkta);
@@ -113,7 +136,13 @@ export function pembuka(data: DeedData): Block[] {
     },
     {
       t: "p",
-      text: `Hadir menghadap kepada saya, **${NOTARIS.namaLengkap}**, ${NOTARIS.kedudukan}, dengan dihadiri oleh saksi-saksi yang saya, Notaris, kenal dan nama-namanya akan disebut pada akhir akta ini:`
+      text: (() => {
+        const p = penggantiOf(data);
+        if (!p) return `Hadir menghadap kepada saya, **${NOTARIS.namaLengkap}**, ${NOTARIS.kedudukan}, dengan dihadiri oleh saksi-saksi yang saya, Notaris, kenal dan nama-namanya akan disebut pada akhir akta ini:`;
+        const nama = `${str(p.nama).toUpperCase()}${str(p.gelarLengkap) ? `, ${str(p.gelarLengkap)}` : ""}`;
+        const sk = `berdasarkan Surat Keputusan ${str(p.skPejabat) || "Majelis Pengawas Daerah Notaris Kota Bogor"} tanggal ${str(p.skTanggal) ? tanggalHuruf(str(p.skTanggal)) : "[...]"} nomor ${str(p.skNomor) || "[...]"}`;
+        return `Hadir menghadap kepada saya, **${nama}**, Notaris Pengganti dari **${NOTARIS.namaLengkap}**, ${NOTARIS.kedudukan}, ${sk}, dengan dihadiri oleh saksi-saksi yang saya, Notaris Pengganti, kenal dan nama-namanya akan disebut pada akhir akta ini:`;
+      })()
     }
   ];
 }
@@ -290,12 +319,13 @@ export function tandaTanganMinuta(
 }
 
 /** Salinan: blok bergaris merah tersendiri di kolom tanda tangan (indent 2592 twip = 18 huruf). */
-export function tandaTanganSalinan(): { lines: Line[]; minLines: number } {
+export function tandaTanganSalinan(data: DeedData = {}): { lines: Line[]; minLines: number } {
   const col = 18;
   const mk = (segs: Seg[]): Line => ({ segs, col, border: true, plain: true });
-  const block: Line[] = [mk([{ text: NOTARIS.kedudukan + "," }])];
+  const ttd = namaPenandatanganNotaris(data);
+  const block: Line[] = [mk([{ text: ttd.jabatan.endsWith(",") ? ttd.jabatan : ttd.jabatan + "," }])];
   for (let g = 0; g < SIG_GAP_SALINAN; g++) block.push(mk([{ text: "" }]));
-  block.push(mk([{ text: NOTARIS.namaSingkat, bold: true }]));
+  block.push(mk([{ text: ttd.nama, bold: true }]));
   block[0].markTop = true;
   block[0].rowStart = true;
   block[block.length - 1].markBottom = true;

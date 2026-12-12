@@ -10,6 +10,9 @@ import { NOTARIS, PPAT } from "@/lib/deeds/common";
 import { formatDateTime } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import { LanguageSettings } from "@/components/settings/LanguageSettings";
+import { PenggantiSettings } from "@/components/settings/PenggantiSettings";
+import { getPengganti } from "@/lib/officeSettings";
+import { isNotary } from "@/lib/trash";
 import { AvatarSettings } from "@/components/settings/AvatarSettings";
 import { BackgroundSettings } from "@/components/settings/BackgroundSettings";
 import { DEFAULT_BACKGROUND, isBackgroundPreset, userImageUrl } from "@/lib/userAppearance";
@@ -19,6 +22,8 @@ export const dynamic = "force-dynamic";
 /** Pengaturan akun: profil, tampilan, keamanan, info kantor & aplikasi. */
 export default async function SettingsPage() {
   const user = await requireUser();
+  const notary = await isNotary(user.id);
+  const pengganti = notary ? await getPengganti() : null;
   const { t } = await getT();
   const row = await prisma.user.findUnique({ where: { id: user.id }, select: { name: true, email: true, lastLoginAt: true, createdAt: true, avatarKey: true, backgroundKey: true, backgroundPreset: true, appearanceVersion: true } });
   const avatarUrl = row?.avatarKey ? userImageUrl("avatar", row.appearanceVersion) : null;
@@ -101,6 +106,15 @@ export default async function SettingsPage() {
           <div><dt className="text-xs text-muted-foreground">{t("settings.email")}</dt><dd className="font-medium text-foreground">{PPAT.email}</dd></div>
         </dl>
       </Card>
+
+      {notary && (
+        <Card>
+          <h2 className="text-base font-bold text-foreground">{t("settings.pengganti")}</h2>
+          <div className="mt-3">
+            <PenggantiSettings initial={pengganti} />
+          </div>
+        </Card>
+      )}
 
       <Card>
         <h2 className="text-base font-bold text-foreground">{t("settings.app")}</h2>

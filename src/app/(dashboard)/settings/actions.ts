@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
 import { getFileStorage } from "@/lib/storage";
+import { isNotary } from "@/lib/trash";
+import { setPengganti } from "@/lib/officeSettings";
 import { AVATAR_MAX_BYTES, BACKGROUND_MAX_BYTES, DEFAULT_BACKGROUND, isBackgroundPreset } from "@/lib/userAppearance";
 
 export interface ProfileState {
@@ -124,4 +126,31 @@ export async function removeBackgroundImage(): Promise<ImageState> {
   }
   revalidatePath("/", "layout");
   return { ok: "settings.backgroundRemoved" };
+}
+
+// ---------------------------------------------------------------------------
+// Notaris Pengganti (khusus Notaris): dipakai otomatis di kepala & tanda tangan akta yang
+// tanggalnya jatuh di masa cuti.
+// ---------------------------------------------------------------------------
+export async function savePengganti(_prev: ImageState, formData: FormData): Promise<ImageState> {
+  const user = await requireUser();
+  if (!(await isNotary(user.id))) return { error: "settings.notaryOnly" };
+  const f = (k: string) => String(formData.get(k) ?? "").trim();
+  const v = {
+    aktif: formData.get("aktif") === "on",
+    mulai: f("mulai"),
+    selesai: f("selesai"),
+    nama: f("nama"),
+    gelarLengkap: f("gelarLengkap"),
+    gelarSingkat: f("gelarSingkat"),
+    skPejabat: f("skPejabat"),
+    skNomor: f("skNomor"),
+    skTanggal: f("skTanggal")
+  };
+  const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  if (v.aktif && (!v.nama || !ymd.test(v.mulai) || !ymd.test(v.selesai) || v.selesai < v.mulai)) return { error: "settings.penggantiInvalid" };
+  await setPengganti(v, user.id);
+  await writeAuditLog({ userId: user.id, action: "notaris_pengganti_saved", entityType: "OfficeSetting", entityId: "notarisPengganti", newValue: { aktif: v.aktif, mulai: v.mulai, selesai: v.selesai, nama: v.nama } });
+  revalidatePath("/settings");
+  return { ok: "settings.penggantiSaved" };
 }

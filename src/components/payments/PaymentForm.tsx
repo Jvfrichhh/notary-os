@@ -17,6 +17,9 @@ interface JobOption {
   id: string;
   jobNumber: string;
   clientId: string;
+  /** Daftar Tarif jenis layanan pekerjaan ini (mengisi awal rincian). */
+  fee?: number;
+  agency?: number;
 }
 
 interface FormStateShape {
@@ -70,10 +73,11 @@ export function PaymentForm({ action, clients, jobs, lockedClient, lockedJob, in
   const [totalAmount, setTotalAmount] = useState(initial?.totalAmount ?? "0");
   const [paidAmount, setPaidAmount] = useState(initial?.paidAmount ?? "0");
 
+  const tarif = (j?: JobOption) => ({ fee: j?.fee ? String(j.fee) : "", agency: j?.agency ? String(j.agency) : "" });
   const [rincian, setRincian] = useState<Record<string, string>>({
-    feeAmount: initial?.feeAmount ?? "",
+    feeAmount: initial?.feeAmount ?? (initial ? "" : tarif(lockedJob).fee),
     taxDepositAmount: initial?.taxDepositAmount ?? "",
-    agencyFeeAmount: initial?.agencyFeeAmount ?? "",
+    agencyFeeAmount: initial?.agencyFeeAmount ?? (initial ? "" : tarif(lockedJob).agency),
     otherAmount: initial?.otherAmount ?? "",
     ppnAmount: initial?.ppnAmount ?? ""
   });
@@ -121,7 +125,16 @@ export function PaymentForm({ action, clients, jobs, lockedClient, lockedJob, in
               <input disabled value={lockedJob.jobNumber} className={`${fieldClass} opacity-70`} />
             </>
           ) : (
-            <select name="jobId" className={fieldClass} disabled={!clientId}>
+            <select
+              name="jobId"
+              className={fieldClass}
+              disabled={!clientId}
+              onChange={(e) => {
+                // Tagihan baru: honorarium & biaya instansi diisi dari Daftar Tarif bila masih kosong.
+                const t = tarif(jobs.find((j) => j.id === e.target.value));
+                if (!initial) setRincian((r) => ({ ...r, feeAmount: r.feeAmount || t.fee, agencyFeeAmount: r.agencyFeeAmount || t.agency }));
+              }}
+            >
               <option value="">{tp("— Tidak ada —")}</option>
               {filteredJobs.map((j) => (
                 <option key={j.id} value={j.id}>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { TrashButton } from "@/components/trash/TrashButton";
+import { TitipanBook } from "@/components/payments/TitipanBook";
 import { prisma } from "@/lib/prisma";
 import { paymentBreakdown } from "@/lib/billing";
 import { requirePermission } from "@/lib/session";
@@ -49,6 +50,7 @@ export default async function PaymentDetailPage(props: Async<{ params: { id: str
   });
   if (!p) notFound();
   if (p.recordStatus === "TRASHED") redirect("/trash");
+  const titipan = await prisma.titipanEntry.findMany({ where: { paymentId: p.id }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] });
   const remaining = Number(p.remainingAmount);
   const total = Number(p.totalAmount);
   const rincian = paymentBreakdown(p);
@@ -208,6 +210,31 @@ export default async function PaymentDetailPage(props: Async<{ params: { id: str
             ))}
           </ul>
         )}
+      </Card>
+
+      <Card>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-bold text-foreground">{tp("Buku Titipan")}</h2>
+          <Link href="/payments/titipan" className="text-xs font-medium text-primary hover:underline">
+            {tp("Semua saldo titipan")}
+          </Link>
+        </div>
+        <TitipanBook
+          paymentId={p.id}
+          canEdit={canEdit}
+          expected={Number(p.taxDepositAmount ?? 0) + Number(p.agencyFeeAmount ?? 0)}
+          rows={titipan.map((t) => ({
+            id: t.id,
+            direction: t.direction,
+            kind: t.kind,
+            amount: Number(t.amount),
+            date: t.date.toISOString(),
+            reference: t.reference,
+            notes: t.notes,
+            voidedAt: t.voidedAt?.toISOString() ?? null,
+            voidReason: t.voidReason
+          }))}
+        />
       </Card>
 
       {(refunds.length > 0 || (canEdit && Number(p.paidAmount) > 0)) && (

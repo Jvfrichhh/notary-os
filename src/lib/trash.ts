@@ -157,6 +157,8 @@ async function paymentsOf(where: { jobId?: string; clientId?: string }): Promise
     select: { id: true, invoiceNumber: true, recordStatus: true, receipts: { where: { voidedAt: null }, select: { id: true } } }
   });
   if (pays.some((p) => p.receipts.length)) throw new TrashError("Masih ada tagihan dengan kuitansi yang sah. Batalkan kuitansinya dulu di halaman Pembayaran.");
+  if (pays.length && (await prisma.titipanEntry.count({ where: { paymentId: { in: pays.map((p) => p.id) }, voidedAt: null } })))
+    throw new TrashError("Masih ada tagihan dengan catatan Buku Titipan. Batalkan catatan titipannya dulu.");
   return pays.map((p) => ({ type: "payment", id: p.id, label: p.invoiceNumber ?? "Tagihan", prev: p.recordStatus }));
 }
 
@@ -234,6 +236,8 @@ async function collect(type: TrashType, id: string): Promise<Row[]> {
       });
       if (!p || p.recordStatus === "TRASHED") throw new TrashError("Tagihan tidak ditemukan.");
       if (p.receipts.length) throw new TrashError("Tagihan ini sudah punya kuitansi yang sah. Batalkan kuitansinya dulu (nomor kuitansi tidak boleh hilang begitu saja).");
+      if (await prisma.titipanEntry.count({ where: { paymentId: id, voidedAt: null } }))
+        throw new TrashError("Tagihan ini punya catatan di Buku Titipan. Batalkan catatan titipannya dulu.");
       return [{ type: "payment", id, label: p.invoiceNumber ?? "Tagihan", detail: p.client.fullName, prev: p.recordStatus, root: true }];
     }
     case "appointment": {
@@ -372,6 +376,7 @@ async function purgeOne(type: TrashType, id: string, storageKeys: string[]) {
       return prisma.appointment.delete({ where: { id } });
     case "payment":
       await prisma.paymentRefund.deleteMany({ where: { paymentId: id } });
+      await prisma.titipanEntry.deleteMany({ where: { paymentId: id } });
       return prisma.payment.delete({ where: { id } });
     case "minuta":
       return prisma.minuta.delete({ where: { id } });

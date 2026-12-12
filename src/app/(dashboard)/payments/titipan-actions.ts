@@ -1,0 +1,79 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
+import { assertPermission, PERMISSIONS } from "@/lib/permissions";
+import { writeAuditLog } from "@/lib/audit";
+import { TITIPAN_KINDS } from "@/lib/titipan";
+
+
+export interface TitipanState {
+  ok?: string;
+  error?: string;
+}
+
+/** Catat uang titipan diterima (IN) atau disetor/dikembalikan (OUT) untuk satu tagihan. */
+export async function addTitipan(paymentId: string, _prev: TitipanState, formData: FormData): Promise<TitipanState> {
+  const user = await requireUser();
+  await assertPermission(user.id, PERMISSIONS.EDIT_FINANCE);
+  const direction = formData.get("direction") === "OUT" ? "OUT" : "IN";
+  const kind = String(formData.get("kind") ?? "");
+  const amount = Number(String(formData.get("amount") ?? "").replace(/[^\d]/g, ""));
+  const date = String(formData.get("date") ?? "");
+  if (!(TITIPAN_KINDS as readonly string[]).includes(kind)) return { error: "Pilih jenis titipan." };
+  if (!amount) return { error: "Jumlah wajib diisi." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Tanggal wajib diisi." };
+  const pay = await prisma.payment.findUnique({ where: { id: paymentId }, select: { id: true } });
+  if (!pay) return { error: "Tagihan tidak ditemukan." };
+  if (direction === "OUT") {
+    const rows = await prisma.titipanEntry.findMany({ where: { paymentId, voidedAt: null }, select: { direction: true, amount: true } });
+    const saldo = rows.reduce((n, r) => n + (r.direction === "IN" ? 1 : -1) * Number(r.amount), 0);
+    if (amount > saldo) return { error: `Saldo titipan tagihan ini hanya Rp ${saldo.toLocaleString("id-ID")}. Catat dulu uang titipan yang diterima.` };
+  }
+  const e = await prisma.titipanEntry.create({
+    data: {
+      paymentId,
+      direction,
+      kind,
+      amount,
+      date: new Date(`${date}T00:00:00+07:00`),
+      reference: String(formData.get("reference") ?? "").trim() || null,
+      notes: String(formData.get("notes") ?? "").trim() || null,
+      createdById: user.id
+    }
+  });
+  await writeAuditLog({ userId: user.id, action: "titipan_recorded", entityType: "Payment", entityId: paymentId, newValue: { entryId: e.id, direction, kind, amount } });
+  revalidatePath(`/payments/${paymentId}`);
+  revalidatePath("/payments/titipan");
+  return { ok: direction === "IN" ? "Titipan diterima dicatat." : "Setoran / pengembalian dicatat." };
+}
+
+export async function voidTitipan(entryId: string, formData: FormData) {
+  const user = await requireUser();
+  await assertPermission(user.id, PERMISSIONS.EDIT_FINANCE);
+  const reason = String(formData.get("reason") ?? "").trim() || "Salah catat";
+  const e = await prisma.titipanEntry.update({ where: { id: entryId }, data: { voidedAt: new Date(), voidReason: reason } });
+  await writeAuditLog({ userId: user.id, action: "titipan_voided", entityType: "Payment", entityId: e.paymentId, newValue: { entryId, reason } });
+  revalidatePath(`/payments/${e.paymentId}`);
+  revalidatePath("/payments/titipan");
+}
+
+/** Daftar Tarif: honorarium & biaya instansi standar per jenis layanan. */
+export async function saveTarif(_prev: TitipanState, formData: FormData): Promise<TitipanState> {
+  const user = await requireUser();
+  await assertPermission(user.id, PERMISSIONS.EDIT_FINANCE);
+  const ids = formData.getAll("id").map(String);
+  const money = (v: FormDataEntryValue | null) => {
+    const n = Number(String(v ?? "").replace(/[^\d]/g, ""));
+    return n > 0 ? n : null;
+  };
+  let n = 0;
+  for (const id of ids) {
+    await prisma.serviceType.update({ where: { id }, data: { feeDefault: money(formData.get(`fee_${id}`)), agencyFeeDefault: money(formData.get(`agency_${id}`)) } });
+    n++;
+  }
+  await writeAuditLog({ userId: user.id, action: "tarif_saved", entityType: "ServiceType", entityId: "all", newValue: { count: n } });
+  revalidatePath("/payments/tarif");
+  return { ok: "Daftar tarif tersimpan." };
+}

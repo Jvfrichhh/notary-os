@@ -18,15 +18,15 @@ export default async function NewPaymentPage(props: Async<PageProps>) {
 
   const [clients, jobs] = await Promise.all([
     prisma.client.findMany({ where: { status: "ACTIVE" }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true, clientNumber: true } }),
-    prisma.job.findMany({ where: { recordStatus: "ACTIVE" }, orderBy: { createdAt: "desc" }, select: { id: true, jobNumber: true, clientId: true }, take: 300 })
+    prisma.job.findMany({ where: { recordStatus: "ACTIVE" }, orderBy: { createdAt: "desc" }, select: { id: true, jobNumber: true, clientId: true, serviceType: { select: { feeDefault: true, agencyFeeDefault: true } } }, take: 300 })
   ]);
 
   let lockedClient;
   let lockedJob;
   if (searchParams.jobId) {
-    const job = await prisma.job.findUnique({ where: { id: searchParams.jobId }, include: { client: true } });
+    const job = await prisma.job.findUnique({ where: { id: searchParams.jobId }, include: { client: true, serviceType: { select: { feeDefault: true, agencyFeeDefault: true } } } });
     if (job) {
-      lockedJob = { id: job.id, jobNumber: job.jobNumber, clientId: job.clientId };
+      lockedJob = { id: job.id, jobNumber: job.jobNumber, clientId: job.clientId, fee: Number(job.serviceType?.feeDefault ?? 0), agency: Number(job.serviceType?.agencyFeeDefault ?? 0) };
       lockedClient = { id: job.client.id, fullName: job.client.fullName, clientNumber: job.client.clientNumber };
     }
   } else if (searchParams.clientId) {
@@ -38,7 +38,7 @@ export default async function NewPaymentPage(props: Async<PageProps>) {
     <div className="max-w-2xl space-y-6">
       <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{tp("Buat Tagihan")}</h1>
       <Card>
-        <PaymentForm action={createPayment} clients={clients} jobs={jobs} lockedClient={lockedClient} lockedJob={lockedJob} cancelHref="/payments" />
+        <PaymentForm action={createPayment} clients={clients} jobs={jobs.map((j) => ({ id: j.id, jobNumber: j.jobNumber, clientId: j.clientId, fee: Number(j.serviceType?.feeDefault ?? 0), agency: Number(j.serviceType?.agencyFeeDefault ?? 0) }))} lockedClient={lockedClient} lockedJob={lockedJob} cancelHref="/payments" />
       </Card>
     </div>
   );

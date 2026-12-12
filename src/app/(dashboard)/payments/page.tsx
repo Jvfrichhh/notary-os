@@ -59,11 +59,19 @@ export default async function PaymentsPage(props: Async<PageProps>) {
             <span className="font-medium text-foreground">{formatCurrency(piutang._sum.remainingAmount ?? 0)}</span>
           </p>
         </div>
-        {canEdit && (
-          <Link href="/payments/new" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
-            {tp("+ Buat Tagihan")}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/payments/titipan" className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">
+            {tp("Buku Titipan")}
           </Link>
-        )}
+          <Link href="/payments/tarif" className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">
+            {tp("Daftar Tarif")}
+          </Link>
+          {canEdit && (
+            <Link href="/payments/new" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+              {tp("+ Buat Tagihan")}
+            </Link>
+          )}
+        </div>
       </div>
 
       <Card className="!p-0">

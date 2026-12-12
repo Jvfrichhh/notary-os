@@ -301,6 +301,9 @@ model Visit {
 // ----------------------------------------------------------------------------
 
 model ServiceType {
+  /// Daftar Tarif: honorarium standar & biaya instansi standar (mengisi awal tagihan baru).
+  feeDefault        Decimal? @db.Decimal(20, 2)
+  agencyFeeDefault  Decimal? @db.Decimal(20, 2)
   id          String   @id @default(cuid())
   name        String   @unique
   description String?
@@ -1194,4 +1197,27 @@ model Company {
   @@index([nama])
   @@index([clientId])
   @@map("companies")
+}
+
+/// Buku Titipan: uang titipan klien (pajak BPHTB/PPh, PNBP AHU/BPN, dll.) yang diterima dan disetorkan
+/// kantor per tagihan. Saldo = diterima - disetor/dikembalikan. Salah catat dibatalkan, tidak dihapus.
+model TitipanEntry {
+  id          String    @id @default(cuid())
+  paymentId   String
+  /// IN = diterima dari klien; OUT = disetor ke kas negara/instansi atau dikembalikan ke klien.
+  direction   String
+  /// BPHTB | PPh | PNBP AHU | PNBP BPN | Lainnya
+  kind        String
+  amount      Decimal   @db.Decimal(20, 2)
+  date        DateTime
+  /// NTPN / kode billing / nomor bukti.
+  reference   String?
+  notes       String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  voidedAt    DateTime?
+  voidReason  String?
+
+  @@index([paymentId])
+  @@map("titipan_entries")
 }

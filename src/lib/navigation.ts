@@ -171,6 +171,7 @@ export const NAV_SECTIONS: NavSectionConfig[] = [
       },
       { label: "Backup & Ekspor Protokol", href: "/backup", icon: "database", permissions: [PERMISSIONS.MANAGE_USERS] },
       { label: "Rapikan Data", href: "/cleanup", icon: "broom", notaryOnly: true },
+      { label: "Impor Data Lama", href: "/import", icon: "database", permissions: [PERMISSIONS.EDIT_MINUTA] },
       {
         label: "Tempat Sampah",
         href: "/trash",

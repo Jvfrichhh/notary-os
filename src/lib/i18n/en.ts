@@ -11,6 +11,7 @@ export const en: Dict = {
     "/companies": "Company Records",
     "/trash": "Trash",
     "/cleanup": "Clean Up Data",
+    "/import": "Import Old Data",
     "/jobs": "Matter List",
     "/calendar": "Calendar",
     "/deadlines": "Deadlines",

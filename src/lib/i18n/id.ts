@@ -18,6 +18,7 @@ export const id = {
     "/companies": "Data Perseroan",
     "/trash": "Tempat Sampah",
     "/cleanup": "Rapikan Data",
+    "/import": "Impor Data Lama",
     "/jobs": "Daftar Pekerjaan",
     "/calendar": "Kalender",
     "/deadlines": "Tenggat",

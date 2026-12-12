@@ -1221,3 +1221,18 @@ model TitipanEntry {
   @@index([paymentId])
   @@map("titipan_entries")
 }
+
+/// Impor Data Lama: satu kali simpan = satu batch, berisi daftar data yang dibuat (untuk dibatalkan).
+model LegacyImport {
+  id          String    @id @default(cuid())
+  kind        String
+  /// [{ type, id }] data yang dibuat, urut pembuatan.
+  items       Json      @default("[]")
+  count       Int       @default(0)
+  createdById String?
+  createdAt   DateTime  @default(now())
+  undoneAt    DateTime?
+
+  @@index([createdAt])
+  @@map("legacy_imports")
+}

@@ -31,6 +31,8 @@ import {
   X,
   CalendarCheck,
   Database,
+  Trash2,
+  Brush,
   Map as MapIcon
 } from "lucide-react";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
@@ -57,6 +59,8 @@ const ICONS: Record<NavIconKey, React.ComponentType<{ className?: string }>> = {
   "file-pen": PenLine,
   "calendar-check": CalendarCheck,
   database: Database,
+  trash: Trash2,
+  broom: Brush,
   map: MapIcon
 };
 

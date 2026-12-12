@@ -11,6 +11,7 @@ import { isAiEnabled } from "@/lib/ai/client";
 import { GlassBackdrop } from "@/components/skin/GlassBackdrop";
 import { GlassPointer } from "@/components/skin/GlassPointer";
 import { PageTransition } from "@/components/motion/PageTransition";
+import { TrashUndoBar } from "@/components/trash/TrashUndoBar";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BACKGROUND, isBackgroundPreset, userImageUrl } from "@/lib/userAppearance";
 
@@ -29,7 +30,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // menyaring menu. Komponen Sidebar menerima hasil yang sudah bersih,
   // sehingga daftar menu tidak pernah berbeda-beda antar komponen.
   const permissions = await getUserPermissions(user.id);
-  const sections = filterNavSections(NAV_SECTIONS, permissions, { aiEnabled: isAiEnabled() });
+  const sections = filterNavSections(NAV_SECTIONS, permissions, { aiEnabled: isAiEnabled(), isNotary: user.role === "NOTARY" });
 
   return (
     <div className="app-frame flex min-h-screen bg-canvas lg:h-screen lg:overflow-hidden">
@@ -47,6 +48,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <main className="flex-1 p-4 pb-24 sm:p-6 lg:overflow-y-auto lg:pb-6">
           <PageTransition>{children}</PageTransition>
         </main>
+        <Suspense>
+          <TrashUndoBar />
+        </Suspense>
       </div>
     </div>
   );

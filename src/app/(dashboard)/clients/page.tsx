@@ -40,7 +40,7 @@ export default async function ClientsPage(props: Async<ClientsPageProps>) {
         : {})
     },
     orderBy: { createdAt: "desc" },
-    include: { _count: { select: { jobs: true, visits: true } } }
+    include: { _count: { select: { jobs: { where: { recordStatus: { not: "TRASHED" } } }, visits: true } } }
   });
 
   return (

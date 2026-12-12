@@ -1,5 +1,6 @@
+import { TrashButton } from "@/components/trash/TrashButton";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Pencil, Archive, RotateCcw } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
@@ -42,13 +43,15 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
   const client = await prisma.client.findUnique({
     where: { id: params.id },
     include: {
-      jobs: { orderBy: { createdAt: "desc" }, take: 10, include: { pic: true } },
-      documents: { orderBy: { uploadedAt: "desc" }, take: 5 },
+      jobs: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" }, take: 10, include: { pic: true } },
+      documents: { where: { status: { not: "TRASHED" } }, orderBy: { uploadedAt: "desc" }, take: 5 },
       accounts: { orderBy: { createdAt: "asc" } }
     }
   });
 
   if (!client) notFound();
+  // Di Tempat Sampah: buka dari sana (bisa dipulihkan).
+  if (client.status === "TRASHED") redirect("/trash");
 
   const showNewJob = canCreateJobs && client.status === "ACTIVE";
   const consentBy = client.dataConsentById
@@ -93,6 +96,7 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
               {tp("Edit")}
             </Link>
           )}
+          {canDelete && <TrashButton type="client" id={client.id} />}
           {canDelete && client.status === "ACTIVE" && (
             <form action={archiveClient.bind(null, client.id)}>
               <button

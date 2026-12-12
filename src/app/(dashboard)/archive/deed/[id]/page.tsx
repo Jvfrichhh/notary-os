@@ -1,5 +1,6 @@
+import { TrashButton } from "@/components/trash/TrashButton";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -50,6 +51,8 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
   });
 
   if (!deed) notFound();
+  // Di Tempat Sampah: buka dari sana (bisa dipulihkan).
+  if (deed.recordStatus === "TRASHED") redirect("/trash");
 
   return (
     <div className="space-y-6">
@@ -305,7 +308,6 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
               <p className="text-sm text-muted-foreground">{tp("Anda tidak punya akses mengubah status akta.")}</p>
             )}
           </Card>
-
           {canEdit && (
             <Card>
               <h2 className="mb-2 text-base font-bold text-foreground">{tp("Arsip")}</h2>
@@ -322,6 +324,7 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
                   </button>
                 </form>
               )}
+              <div className="mt-2"><TrashButton type="deed" id={deed.id}  compact={false} /></div>
             </Card>
           )}
         </div>

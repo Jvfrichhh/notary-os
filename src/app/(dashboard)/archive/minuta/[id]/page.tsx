@@ -1,5 +1,6 @@
+import { TrashButton } from "@/components/trash/TrashButton";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -26,6 +27,8 @@ export default async function MinutaDetailPage(props: Async<{ params: { id: stri
   });
 
   if (!minuta) notFound();
+  // Di Tempat Sampah: buka dari sana (bisa dipulihkan).
+  if (minuta.recordStatus === "TRASHED") redirect("/trash");
 
   const [documents, repertoriumOptions] = await Promise.all([
     getDocumentOptionsForDeed(minuta.deedId),
@@ -176,7 +179,6 @@ export default async function MinutaDetailPage(props: Async<{ params: { id: stri
           </dl>
         )}
       </Card>
-
       {canEdit && (
         <Card>
           <h2 className="mb-2 text-base font-bold text-foreground">{tp("Arsip")}</h2>
@@ -193,6 +195,7 @@ export default async function MinutaDetailPage(props: Async<{ params: { id: stri
               </button>
             </form>
           )}
+          <div className="mt-2"><TrashButton type="minuta" id={minuta.id}  compact={false} /></div>
         </Card>
       )}
     </div>

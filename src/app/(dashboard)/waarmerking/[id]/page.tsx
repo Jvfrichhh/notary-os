@@ -1,5 +1,6 @@
+import { TrashButton } from "@/components/trash/TrashButton";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -22,6 +23,8 @@ export default async function WaarmerkingDetailPage(props: Async<{ params: { id:
     include: { client: true, pic: true, document: true }
   });
   if (!record) notFound();
+  // Di Tempat Sampah: buka dari sana (bisa dipulihkan).
+  if (record.recordStatus === "TRASHED") redirect("/trash");
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -77,9 +80,9 @@ export default async function WaarmerkingDetailPage(props: Async<{ params: { id:
           </div>
         )}
       </Card>
-
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
+          <TrashButton type="waarmerking" id={record.id} />
           <Link href={`/waarmerking/${record.id}/edit`} className="rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
             {tp("Edit")}
           </Link>

@@ -953,6 +953,8 @@ model Appointment {
   time     String?
   type     String? // signing / follow-up / meeting
   notes    String?
+  /// TRASHED = di Tempat Sampah (bisa dipulihkan).
+  recordStatus RecordStatus @default(ACTIVE)
   createdAt DateTime @default(now())
 
   @@map("appointments")
@@ -1119,4 +1121,28 @@ model PpatStage {
 
   @@unique([jobId, step])
   @@map("ppat_stages")
+}
+
+/// Tempat Sampah: data yang dihapus pengguna (status data diset TRASHED) dan bisa dipulihkan.
+/// Satu tindakan hapus = satu grup (mis. klien dobel + pekerjaan & dokumennya); dipulihkan /
+/// dihapus permanen bersama. Hapus permanen hanya oleh Notaris.
+model TrashItem {
+  id          String   @id @default(cuid())
+  groupId     String
+  /// client | job | document | payment | appointment | legalisasi | waarmerking | wasiat | deed | minuta | salinan | grosse | kutipan | repertorium | ppatDeed
+  entityType  String
+  entityId    String
+  label       String
+  detail      String?
+  /// Status sebelum dihapus (ACTIVE / ARCHIVED), dipakai saat memulihkan.
+  prevStatus  String
+  /// true = item utama yang dipilih pengguna; false = ikut terhapus bersamanya.
+  isRoot      Boolean  @default(false)
+  trashedById String?
+  trashedAt   DateTime @default(now())
+
+  @@unique([entityType, entityId])
+  @@index([groupId])
+  @@index([trashedAt])
+  @@map("trash_items")
 }

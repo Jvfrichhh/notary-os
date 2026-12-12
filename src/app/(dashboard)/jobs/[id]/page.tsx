@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { TrashButton } from "@/components/trash/TrashButton";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -94,8 +95,8 @@ export default async function JobDetailPage(props: Async<{
           }
         }
       },
-      payments: true,
-      documents: true,
+      payments: { where: { recordStatus: { not: "TRASHED" } } },
+      documents: { where: { status: { not: "TRASHED" } } },
       deeds: { orderBy: { createdAt: "desc" } },
       ppatDeeds: { orderBy: { createdAt: "desc" }, select: { id: true, deedNumber: true, deedType: true, deedDate: true, submittedToBpnAt: true } },
       ppatStages: true
@@ -103,6 +104,8 @@ export default async function JobDetailPage(props: Async<{
   });
 
   if (!job) notFound();
+  if (job.recordStatus === "TRASHED") redirect("/trash");
+  const canTrashJob = await userHasPermission(user.id, PERMISSIONS.DELETE_JOBS);
 
   // Membuka halaman job = notifikasi Anda tentang job ini dianggap sudah dibaca.
   await prisma.notification.updateMany({
@@ -141,7 +144,7 @@ export default async function JobDetailPage(props: Async<{
   const nextStage = ppatStageDefs.find((d) => !stageDone.has(d.key));
   const covernoteItems = isNotary ? await suggestCovernoteItems(job.id) : [];
   // Jadwal tanda tangan / pertemuan untuk pekerjaan ini (yang akan datang dulu).
-  const appointments = await prisma.appointment.findMany({ where: { jobId: job.id }, orderBy: [{ date: "asc" }, { time: "asc" }] });
+  const appointments = await prisma.appointment.findMany({ where: { jobId: job.id, recordStatus: "ACTIVE" }, orderBy: [{ date: "asc" }, { time: "asc" }] });
   const todayStart = getJakartaTodayDate();
   // Dokumen asli klien yang dititipkan ke kantor untuk pekerjaan ini.
   const originals = await prisma.originalDocument.findMany({ where: { jobId: job.id }, orderBy: { receivedAt: "asc" } });
@@ -234,6 +237,7 @@ export default async function JobDetailPage(props: Async<{
           <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
             {tp(formatStatusLabel(job.status))}
           </span>
+          {canTrashJob && <TrashButton type="job" id={job.id} compact />}
         </div>
       </div>
 

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
+import { moveToTrash } from "@/lib/trash";
 import { requireUser } from "@/lib/session";
 import { VALID_TRANSITIONS } from "@/lib/jobStatus";
 import { createNotification } from "@/lib/notifications";
@@ -553,7 +554,8 @@ export async function cancelAppointment(appointmentId: string) {
   await assertPermission(user.id, PERMISSIONS.EDIT_JOBS);
   const appt = await prisma.appointment.findUnique({ where: { id: appointmentId }, select: { id: true, jobId: true, clientId: true, title: true, date: true, time: true, type: true } });
   if (!appt) return;
-  await prisma.appointment.delete({ where: { id: appointmentId } });
+  // Jadwal yang dibatalkan masuk Tempat Sampah (bisa dipulihkan), tidak langsung hilang.
+  await moveToTrash("appointment", appointmentId, user.id).catch(() => prisma.appointment.update({ where: { id: appointmentId }, data: { recordStatus: "TRASHED" } }));
   await writeAuditLog({ userId: user.id, action: "appointment_cancelled", entityType: "Job", entityId: appt.jobId ?? appointmentId, previousValue: appt });
   if (appt.clientId && appt.jobId) {
     await createClientNotification({

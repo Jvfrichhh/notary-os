@@ -1,5 +1,6 @@
+import { TrashButton } from "@/components/trash/TrashButton";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Archive, RotateCcw, Download } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
@@ -45,6 +46,8 @@ export default async function DocumentDetailPage(props: Async<{ params: { id: st
   });
 
   if (!document) notFound();
+  // Di Tempat Sampah: buka dari sana (bisa dipulihkan).
+  if (document.status === "TRASHED") redirect("/trash");
 
   const showAi = isAiEnabled() && document.status === "ACTIVE" && canAnalyzeFileType(document.fileType);
   const latestAi = showAi ? (await latestAnalysisFor([document.id])).get(document.id) ?? null : null;
@@ -91,6 +94,7 @@ export default async function DocumentDetailPage(props: Async<{ params: { id: st
             <Download className="h-4 w-4" />
             {tp("Buka / Unduh")}
           </a>
+          {canDelete && <TrashButton type="document" id={document.id} />}
           {canDelete && document.status === "ACTIVE" && (
             <form action={archiveDocument.bind(null, document.id)}>
               <button

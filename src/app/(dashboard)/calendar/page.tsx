@@ -60,7 +60,7 @@ export default async function CalendarPage(props: Async<CalendarPageProps>) {
       include: { client: true }
     }),
     prisma.appointment.findMany({
-      where: { date: { gte: monthStart, lte: monthEnd } },
+      where: { date: { gte: monthStart, lte: monthEnd }, recordStatus: "ACTIVE" },
       include: { client: true, job: true }
     })
   ]);

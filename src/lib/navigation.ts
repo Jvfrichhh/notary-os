@@ -38,6 +38,8 @@ export type NavIconKey =
   | "file-pen"
   | "calendar-check"
   | "database"
+  | "trash"
+  | "broom"
   | "map";
 
 export interface NavItemConfig {
@@ -48,6 +50,8 @@ export interface NavItemConfig {
   permissions?: readonly string[];
   /** Hanya tampil bila fitur AI aktif di server (ANTHROPIC_API_KEY diset). */
   requiresAi?: boolean;
+  /** Hanya untuk Notaris (peran NOTARY). */
+  notaryOnly?: boolean;
 }
 
 export interface NavSectionConfig {
@@ -163,7 +167,14 @@ export const NAV_SECTIONS: NavSectionConfig[] = [
         icon: "shield",
         permissions: ADMIN_PAGE_PERMISSIONS
       },
-      { label: "Backup & Ekspor Protokol", href: "/backup", icon: "database", permissions: [PERMISSIONS.MANAGE_USERS] }
+      { label: "Backup & Ekspor Protokol", href: "/backup", icon: "database", permissions: [PERMISSIONS.MANAGE_USERS] },
+      { label: "Rapikan Data", href: "/cleanup", icon: "broom", notaryOnly: true },
+      {
+        label: "Tempat Sampah",
+        href: "/trash",
+        icon: "trash",
+        permissions: [PERMISSIONS.DELETE_CLIENTS, PERMISSIONS.DELETE_JOBS, PERMISSIONS.DELETE_DOCUMENTS, PERMISSIONS.EDIT_FINANCE, PERMISSIONS.EDIT_MINUTA, PERMISSIONS.EDIT_REPERTORIUM]
+      }
     ]
   }
 ];
@@ -181,13 +192,14 @@ export function canAccessNavItem(item: NavItemConfig, userPermissions: ReadonlyS
 export function filterNavSections(
   sections: NavSectionConfig[],
   userPermissions: ReadonlySet<string>,
-  opts: { aiEnabled?: boolean } = {}
+  opts: { aiEnabled?: boolean; isNotary?: boolean } = {}
 ): NavSectionConfig[] {
   const aiEnabled = opts.aiEnabled ?? true;
+  const isNotary = opts.isNotary ?? false;
   return sections
     .map((section) => ({
       ...section,
-      items: section.items.filter((item) => canAccessNavItem(item, userPermissions) && (aiEnabled || !item.requiresAi))
+      items: section.items.filter((item) => canAccessNavItem(item, userPermissions) && (aiEnabled || !item.requiresAi) && (isNotary || !item.notaryOnly))
     }))
     .filter((section) => section.items.length > 0);
 }

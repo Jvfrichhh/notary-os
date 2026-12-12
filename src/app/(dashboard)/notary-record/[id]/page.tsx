@@ -1,5 +1,6 @@
+import { TrashButton } from "@/components/trash/TrashButton";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -25,6 +26,8 @@ export default async function RepertoriumDetailPage(props: Async<{ params: { id:
     include: { deed: { include: { minuta: true } }, client: true, job: true }
   });
   if (!entry) notFound();
+  // Di Tempat Sampah: buka dari sana (bisa dipulihkan).
+  if (entry.recordStatus === "TRASHED") redirect("/trash");
 
   const updateAction = updateRepertorium.bind(null, entry.id);
 
@@ -97,7 +100,6 @@ export default async function RepertoriumDetailPage(props: Async<{ params: { id:
           </dl>
         )}
       </Card>
-
       {canEdit && (
         <Card>
           <h2 className="mb-2 text-base font-bold text-foreground">{tp("Arsip")}</h2>
@@ -114,6 +116,7 @@ export default async function RepertoriumDetailPage(props: Async<{ params: { id:
               </button>
             </form>
           )}
+          <div className="mt-2"><TrashButton type="repertorium" id={entry.id}  compact={false} /></div>
         </Card>
       )}
     </div>

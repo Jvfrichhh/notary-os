@@ -115,7 +115,7 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
   // Jadwal terdekat (tanda tangan / pertemuan) yang dibuat kantor untuk pekerjaan ini.
   const hariIni = new Date(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date()) + "T00:00:00.000Z");
   const jadwal = await prisma.appointment.findMany({
-    where: { jobId: job.id, date: { gte: hariIni } },
+    where: { jobId: job.id, date: { gte: hariIni }, recordStatus: "ACTIVE" },
     orderBy: [{ date: "asc" }, { time: "asc" }],
     take: 3,
     select: { id: true, date: true, time: true, type: true, notes: true }

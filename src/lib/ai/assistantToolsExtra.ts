@@ -500,7 +500,7 @@ export const EXTRA_TOOLS: Record<string, ToolSpec> = {
         ...(jn ? { job: { jobNumber: { contains: jn, mode: "insensitive" } } } : {})
       };
       const rows = await prisma.appointment.findMany({
-        where,
+        where: { ...where, recordStatus: "ACTIVE" },
         select: { title: true, date: true, time: true, type: true, notes: true, client: { select: { fullName: true, clientNumber: true } }, job: { select: { jobNumber: true, status: true, pic: { select: { name: true } } } } },
         orderBy: [{ date: "asc" }, { time: "asc" }],
         take: LIMIT_MAX

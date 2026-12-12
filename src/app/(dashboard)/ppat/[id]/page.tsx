@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { TrashButton } from "@/components/trash/TrashButton";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -30,6 +31,7 @@ export default async function PpatDetailPage(props: Async<{ params: { id: string
   const canEdit = await userHasPermission(user.id, PERMISSIONS.EDIT_REPERTORIUM);
   const d = await prisma.ppatDeed.findUnique({ where: { id: params.id }, include: { job: { select: { id: true, jobNumber: true } } } });
   if (!d) notFound();
+  if (d.recordStatus === "TRASHED") redirect("/trash");
   const duty = ppatDuty(d.deedType, d.deedDate, { holidays: await loadHolidays(d.deedDate), landRegistered: d.landRegistered });
   const skmht = isSkmht(d.deedType);
 
@@ -39,9 +41,12 @@ export default async function PpatDetailPage(props: Async<{ params: { id: string
         <Link href="/ppat" className="text-xs text-muted-foreground hover:text-foreground">
           {tp("← Buku Daftar Akta PPAT")}
         </Link>
+<div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="break-words text-2xl font-extrabold tracking-tight text-foreground">
           {tp("Akta PPAT No.")} {d.deedNumber} — {d.deedType}
         </h1>
+        {canEdit && <TrashButton type="ppatDeed" id={d.id} />}
+        </div>
         <p className="text-sm text-muted-foreground">
           {formatDate(d.deedDate)}
           {d.job && (

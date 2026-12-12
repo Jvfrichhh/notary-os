@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -26,6 +26,7 @@ export default async function SalinanDetailPage(props: Async<{ params: { id: str
     include: { deed: { include: { client: true, job: true } }, document: true }
   });
   if (!salinan) notFound();
+  if (salinan.recordStatus === "TRASHED") redirect("/trash");
 
   const documents = await getDocumentOptionsForDeed(salinan.deedId);
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { TrashButton } from "@/components/trash/TrashButton";
 import { prisma } from "@/lib/prisma";
 import { paymentBreakdown } from "@/lib/billing";
 import { requirePermission } from "@/lib/session";
@@ -47,6 +48,7 @@ export default async function PaymentDetailPage(props: Async<{ params: { id: str
     }
   });
   if (!p) notFound();
+  if (p.recordStatus === "TRASHED") redirect("/trash");
   const remaining = Number(p.remainingAmount);
   const total = Number(p.totalAmount);
   const rincian = paymentBreakdown(p);
@@ -78,6 +80,7 @@ export default async function PaymentDetailPage(props: Async<{ params: { id: str
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {canEdit && <TrashButton type="payment" id={p.id} />}
           <a href={`/api/billing/tagihan/${p.id}`} className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">
             {tp("Unduh Tagihan (Word)")}
           </a>

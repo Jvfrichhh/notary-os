@@ -317,6 +317,7 @@ export async function GET(req: NextRequest) {
   const pages: Scored[] = [];
   for (const sec of NAV_SECTIONS) {
     for (const it of sec.items) {
+      if (it.notaryOnly && session.user.role !== "NOTARY") continue;
       const label = String(it.label);
       const n = normalize(label);
       if (tokens.every((tok) => n.includes(tok))) pages.push({ id: it.href, title: label, subtitle: "Buka halaman", href: it.href, score: score(q, tokens, label, null) + 5, at: 0 });

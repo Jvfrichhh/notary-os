@@ -33,6 +33,7 @@ import {
   Database,
   Trash2,
   Brush,
+  Building2,
   Map as MapIcon
 } from "lucide-react";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
@@ -60,6 +61,7 @@ const ICONS: Record<NavIconKey, React.ComponentType<{ className?: string }>> = {
   "calendar-check": CalendarCheck,
   database: Database,
   trash: Trash2,
+  building: Building2,
   broom: Brush,
   map: MapIcon
 };

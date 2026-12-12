@@ -18,6 +18,9 @@ import { createStatutoryTasks } from "@/lib/compliance/statutory";
 import { draftHash, reviewState } from "@/lib/deeds/review";
 import { renderDeed } from "@/lib/deeds/render";
 import { withOfficeIdentity } from "@/lib/officeSettings";
+import { prefillFromCompany, updateCompanyAfterDeed } from "@/lib/companies";
+import { tanggalHuruf } from "@/lib/deeds/words";
+import { namaPenandatanganNotaris } from "@/lib/deeds/common";
 import { stagesFor } from "@/lib/ppatStages";
 import { personFromClient, type PrefillContext } from "@/lib/deeds/types";
 import { createClientNotification } from "@/lib/clientNotifications";
@@ -112,7 +115,7 @@ export async function createDeedDraft(jobId: string, formData: FormData) {
 
   const job = await prisma.job.findUnique({
     where: { id: jobId },
-    select: { id: true, clientId: true, description: true, client: { select: CLIENT_FOR_DEED } }
+    select: { id: true, clientId: true, description: true, client: { select: CLIENT_FOR_DEED }, company: true }
   });
   if (!job) return;
 
@@ -121,7 +124,14 @@ export async function createDeedDraft(jobId: string, formData: FormData) {
   const ptChanges = parsePtChanges(job.description);
   const prefilled = template.prefill?.({ client: { ...job.client, ktp }, job: { description: job.description, ptChanges } }) ?? {};
   // Saksi biasanya karyawan kantor yang sama: ambil dari draft terakhir yang mengisinya.
-  const data = { tanggalAkta: today, ...saksi, ...prefilled };
+  // Data Perseroan: bagian "Data perseroan" (nama, kedudukan, akta pendirian/perubahan, nominal) terisi
+  // dari data badan usaha yang dihubungkan ke pekerjaan ini.
+  const perseroan: Record<string, unknown> = {};
+  if (job.company && (templateKey === "peralihan_saham" || templateKey === "perubahan_pt")) {
+    const { pemegangSaham: _ps, sahamTotal, ...pt } = prefillFromCompany(job.company);
+    Object.assign(perseroan, pt, templateKey === "perubahan_pt" && sahamTotal ? { sahamTotal } : {});
+  }
+  const data = { tanggalAkta: today, ...saksi, ...prefilled, ...perseroan };
 
   const draft = await prisma.deedDraft.create({
     data: { jobId, templateKey, title: template.title, data: data as Prisma.InputJsonValue, createdById: user.id, updatedById: user.id }
@@ -556,6 +566,20 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
       }
     });
     revalidatePath("/wasiat");
+  }
+
+  // Data Perseroan diperbarui dari akta yang baru disahkan (susunan saham, pengurus, perubahan AD terakhir).
+  const jobCo = await prisma.job.findUnique({ where: { id: draft.job.id }, select: { companyId: true } });
+  if (jobCo?.companyId) {
+    await updateCompanyAfterDeed({
+      companyId: jobCo.companyId,
+      templateKey: draft.templateKey,
+      data,
+      deedNumber,
+      tanggalHuruf: tanggalHuruf(tanggal),
+      notarisNama: namaPenandatanganNotaris(data).nama,
+      userId: user.id
+    }).catch((e) => console.error("[perseroan] gagal memperbarui", e));
   }
 
   // Semua draft akta job ini sudah disahkan -> pekerjaan otomatis selesai.

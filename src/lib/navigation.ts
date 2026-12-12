@@ -39,6 +39,7 @@ export type NavIconKey =
   | "calendar-check"
   | "database"
   | "trash"
+  | "building"
   | "broom"
   | "map";
 
@@ -77,7 +78,8 @@ export const NAV_SECTIONS: NavSectionConfig[] = [
     title: "Data Klien",
     items: [
       // Visits dihapus dari menu (Okt 2026): klien dicatat langsung lewat Tambah Klien oleh Notaris.
-      { label: "Klien", href: "/clients", icon: "users", permissions: [PERMISSIONS.VIEW_CLIENTS] }
+      { label: "Klien", href: "/clients", icon: "users", permissions: [PERMISSIONS.VIEW_CLIENTS] },
+      { label: "Data Perseroan", href: "/companies", icon: "building", permissions: [PERMISSIONS.VIEW_CLIENTS] }
     ]
   },
   {

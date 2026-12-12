@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { TrashButton } from "@/components/trash/TrashButton";
+import { linkJobCompany } from "@/app/(dashboard)/companies/actions";
+import { holdersOf, totalShares } from "@/lib/companies";
 import { WhatsAppMenu } from "@/components/common/WhatsAppMenu";
 import { jobTemplates, waNumber } from "@/lib/whatsapp";
 import { portalOrigin } from "@/lib/hosts";
@@ -75,6 +77,7 @@ export default async function JobDetailPage(props: Async<{
     include: {
       client: true,
       serviceType: true,
+      company: true,
       pic: true,
       notary: true,
       tasks: { orderBy: { createdAt: "asc" } },
@@ -148,6 +151,10 @@ export default async function JobDetailPage(props: Async<{
   const covernoteItems = isNotary ? await suggestCovernoteItems(job.id) : [];
   // Jadwal tanda tangan / pertemuan untuk pekerjaan ini (yang akan datang dulu).
   const appointments = await prisma.appointment.findMany({ where: { jobId: job.id, recordStatus: "ACTIVE" }, orderBy: [{ date: "asc" }, { time: "asc" }] });
+  // Data Perseroan: tampil untuk pekerjaan badan usaha (PT, CV, yayasan, koperasi, perkumpulan, saham).
+  const isBadan = !!job.companyId || /\b(pt|cv|firma|yayasan|koperasi|perkumpulan|saham|perseroan|rups|pkr)\b/i.test(`${job.serviceType?.name ?? ""} ${job.description ?? ""}`);
+  const companyOptions = isBadan && canEdit ? await prisma.company.findMany({ where: { recordStatus: "ACTIVE" }, orderBy: { nama: "asc" }, take: 500, select: { id: true, jenis: true, nama: true } }) : [];
+  const holders = job.company ? holdersOf(job.company.pemegangSaham) : [];
   // Pesan WhatsApp siap kirim untuk klien pekerjaan ini.
   const hariIniWa = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
   const nextAppt = appointments.find((a) => a.date.toISOString().slice(0, 10) >= hariIniWa) ?? null;
@@ -416,6 +423,52 @@ export default async function JobDetailPage(props: Async<{
               </div>
             )}
           </Card>
+
+          {/* Data Perseroan */}
+          {isBadan && (
+            <Card>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-foreground">{tp("Data Perseroan")}</h2>
+                {job.company && (
+                  <Link href={`/companies/${job.company.id}`} className="text-sm font-medium text-primary hover:underline">
+                    {tp("Buka / ubah")}
+                  </Link>
+                )}
+              </div>
+              {job.company ? (
+                <div className="space-y-1 text-sm">
+                  <p className="font-semibold text-foreground">
+                    {job.company.jenis} {job.company.nama}
+                    {job.company.kedudukan ? `, ${job.company.kedudukan}` : ""}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {holders.length
+                      ? `${tp("Pemegang saham:")} ${holders.map((h) => `${h.nama} ${h.jumlah.toLocaleString("id-ID")}`).join("; ")} (${totalShares(holders).toLocaleString("id-ID")} ${tp("saham")})`
+                      : tp("Pemegang saham belum diisi.")}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{tp("Draft akta baru untuk pekerjaan ini terisi otomatis dari data ini; susunan saham diperbarui setelah akta peralihan saham / PKR disahkan.")}</p>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">{tp("Hubungkan pekerjaan ini dengan Data Perseroan supaya draft PKR / peralihan saham terisi otomatis.")}</p>
+              )}
+              {canEdit && (
+                <form action={linkJobCompany.bind(null, job.id)} className="mt-3 flex flex-wrap items-center gap-2">
+                  <select name="companyId" defaultValue={job.companyId ?? ""} className="h-9 min-w-[220px] rounded-md border border-input bg-background px-2 text-sm">
+                    <option value="">{tp("— tidak dihubungkan —")}</option>
+                    {companyOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.jenis} {c.nama}
+                      </option>
+                    ))}
+                    <option value="__new">{tp("+ Tambah Data Perseroan baru")}</option>
+                  </select>
+                  <button type="submit" className="h-9 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted">
+                    {tp("Simpan")}
+                  </button>
+                </form>
+              )}
+            </Card>
+          )}
 
           {/* Draft Akta */}
           <Card>

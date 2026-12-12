@@ -340,6 +340,9 @@ model Job {
   client         Client      @relation(fields: [clientId], references: [id])
   visitId        String?
   visit          Visit?      @relation(fields: [visitId], references: [id])
+  /// Badan usaha yang diurus pekerjaan ini (Data Perseroan).
+  companyId      String?
+  company        Company?    @relation(fields: [companyId], references: [id])
   serviceTypeId  String?
   serviceType    ServiceType? @relation(fields: [serviceTypeId], references: [id])
   description    String?
@@ -377,6 +380,7 @@ model Job {
   ppatStages PpatStage[]
   deedDrafts   DeedDraft[]
 
+  @@index([companyId])
   @@index([status])
   @@index([deadline])
   @@map("jobs")
@@ -1155,4 +1159,39 @@ model OfficeSetting {
   updatedAt   DateTime @updatedAt
 
   @@map("office_settings")
+}
+
+/// Data Perseroan / badan usaha klien (PT, CV, Yayasan, Koperasi, Perkumpulan). Dipakai untuk mengisi
+/// otomatis draft akta (PKR, peralihan saham) dan diperbarui setelah akta disahkan.
+model Company {
+  id            String   @id @default(cuid())
+  jenis         String   @default("PT")
+  /// Nama tanpa "PT"/"CV".
+  nama          String
+  kedudukan     String?
+  alamat        String?
+  npwp          String?
+  nib           String?
+  /// Akta pendirian & pengesahannya (rumusan untuk premis akta).
+  aktaPendirian String?
+  /// Perubahan anggaran dasar terakhir (rumusan untuk premis akta).
+  aktaPerubahan String?
+  modalDasar    Decimal? @db.Decimal(20, 2)
+  modalDisetor  Decimal? @db.Decimal(20, 2)
+  nilaiNominal  Decimal? @db.Decimal(20, 2)
+  /// [{ nama, jumlah }]
+  pemegangSaham Json     @default("[]")
+  /// [{ jabatan, nama }]
+  pengurus      Json     @default("[]")
+  notes         String?
+  clientId      String?
+  recordStatus  RecordStatus @default(ACTIVE)
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  jobs          Job[]
+
+  @@index([nama])
+  @@index([clientId])
+  @@map("companies")
 }

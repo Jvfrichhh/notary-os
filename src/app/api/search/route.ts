@@ -423,6 +423,22 @@ export async function GET(req: NextRequest) {
     ])
   );
 
+  if (canClients) {
+    const cos = await prisma.company.findMany({
+      where: { recordStatus: "ACTIVE", ...every<Prisma.CompanyWhereInput>((tok) => [{ nama: ci(tok) }, { jenis: ci(tok) }, { npwp: ci(tok) }, { nib: ci(tok) }, { kedudukan: ci(tok) }]) },
+      take: CANDIDATES,
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, jenis: true, nama: true, kedudukan: true, updatedAt: true }
+    });
+    groups.push(
+      finish(
+        "company",
+        "Data Perseroan",
+        cos.map((c) => ({ id: c.id, title: `${c.jenis} ${c.nama}`, subtitle: c.kedudukan, href: `/companies/${c.id}`, score: score(q, tokens, `${c.jenis} ${c.nama}`, c.kedudukan) + 2, at: at(c.updatedAt) }))
+      )
+    );
+  }
+
   let out = groups.filter((g) => g.items.length > 0).sort((a, b) => b.best - a.best);
 
   // Tidak ada yang cocok: tawarkan nama klien yang mirip (salah ketik), bila pg_trgm tersedia.

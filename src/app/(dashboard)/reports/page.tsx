@@ -98,9 +98,9 @@ export default async function ReportsPage(props: Async<PageProps>) {
     deedsPrev,
     completedPrev
   ] = await Promise.all([
-    prisma.job.findMany({ where: { createdAt: { gte: yearStart, lte: yearEnd } }, select: { createdAt: true } }),
+    prisma.job.findMany({ where: { recordStatus: { not: "TRASHED" }, createdAt: { gte: yearStart, lte: yearEnd } }, select: { createdAt: true } }),
     prisma.job.groupBy({ by: ["serviceTypeId"], _count: { _all: true }, where: { createdAt: { gte: yearStart, lte: yearEnd } } }),
-    prisma.job.count({ where: { status: "COMPLETED", completionDate: { gte: yearStart, lte: yearEnd } } }),
+    prisma.job.count({ where: { recordStatus: { not: "TRASHED" }, status: "COMPLETED", completionDate: { gte: yearStart, lte: yearEnd } } }),
     // "Overdue" = deadline sebelum hari ini (Jakarta) -- samakan definisinya
     // dengan classifyDeadline yang dipakai di Dashboard/Deadlines/Calendar/Joblist,
     // bukan "lewat dari detik ini" yang bisa nandain job due HARI INI sebagai overdue.
@@ -112,14 +112,14 @@ export default async function ReportsPage(props: Async<PageProps>) {
       _count: { _all: true },
       where: { recordStatus: "ACTIVE", status: { notIn: ["COMPLETED", "CANCELLED"] } }
     }),
-    prisma.client.findMany({ where: { createdAt: { gte: yearStart, lte: yearEnd } }, select: { createdAt: true } }),
-    prisma.deed.findMany({ where: { deedDate: { gte: yearStart, lte: yearEnd } }, select: { deedDate: true } }),
+    prisma.client.findMany({ where: { status: { not: "TRASHED" }, createdAt: { gte: yearStart, lte: yearEnd } }, select: { createdAt: true } }),
+    prisma.deed.findMany({ where: { recordStatus: { not: "TRASHED" }, deedDate: { gte: yearStart, lte: yearEnd } }, select: { deedDate: true } }),
     prisma.serviceType.findMany({ select: { id: true, name: true } }),
     prisma.user.findMany({ select: { id: true, name: true } }),
-    prisma.job.count({ where: { createdAt: { gte: prevStart, lte: prevEnd } } }),
-    prisma.client.count({ where: { createdAt: { gte: prevStart, lte: prevEnd } } }),
+    prisma.job.count({ where: { recordStatus: { not: "TRASHED" }, createdAt: { gte: prevStart, lte: prevEnd } } }),
+    prisma.client.count({ where: { status: { not: "TRASHED" }, createdAt: { gte: prevStart, lte: prevEnd } } }),
     prisma.deed.count({ where: { deedDate: { gte: prevStart, lte: prevEnd } } }),
-    prisma.job.count({ where: { status: "COMPLETED", completionDate: { gte: prevStart, lte: prevEnd } } })
+    prisma.job.count({ where: { recordStatus: { not: "TRASHED" }, status: "COMPLETED", completionDate: { gte: prevStart, lte: prevEnd } } })
   ]);
   const upTo = (arr: number[]) => arr.map((v, i) => (i <= lastMonth ? v : null));
 

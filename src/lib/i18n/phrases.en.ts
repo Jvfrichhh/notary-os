@@ -1119,4 +1119,9 @@ export const PHRASES_EN: Record<string, string> = {
   "Tips: ketik nomor, Tab ke tanggal, Tab lagi ke baris berikutnya.": "Tip: type the number, Tab to the date, Tab again to the next row.",
   "No. akta": "Deed no.",
   "Semua pekerjaan dengan saringan ini sudah punya nomor akta.": "Every job in this filter already has a deed number.",
+  "Riwayat Layanan": "Service History",
+  "catatan": "records",
+  "Belum ada akta, legalisasi, atau waarmerking.": "No deeds, legalizations, or registrations yet.",
+  "Uraian": "Description",
+  "Akta Notaris": "Notarial deed",
 };

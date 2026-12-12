@@ -66,6 +66,16 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
     ...aktaPpat.map((d) => ({ key: `p-${d.id}`, href: `/ppat/${d.id}`, nomor: d.deedNumber, tanggal: d.deedDate, jenis: d.deedType, jobId: d.jobId, ppat: true })),
     ...aktaWasiat.map((w) => ({ key: `w-${w.id}`, href: `/wasiat/${w.id}`, nomor: w.deedNumber ?? "", tanggal: w.date, jenis: w.wasiatType ? `Wasiat (${w.wasiatType})` : "Wasiat", jobId: w.jobId, ppat: false }))
   ].sort((a, b) => (b.tanggal?.getTime() ?? 0) - (a.tanggal?.getTime() ?? 0));
+  // Riwayat Layanan: semua akta + legalisasi + waarmerking klien dalam satu daftar.
+  const [legRows, waarRows] = await Promise.all([
+    prisma.legalisasi.findMany({ where: { clientId: params.id, recordStatus: notTrashed }, orderBy: { date: "desc" }, take: 100, select: { id: true, number: true, date: true, serviceType: true } }),
+    prisma.waarmerking.findMany({ where: { clientId: params.id, recordStatus: notTrashed }, orderBy: { date: "desc" }, take: 100, select: { id: true, number: true, date: true, serviceType: true } })
+  ]);
+  const riwayat = [
+    ...semuaAkta.map((a) => ({ key: a.key, href: a.href, jenis: a.ppat ? "Akta PPAT" : a.key.startsWith("w-") ? "Wasiat" : "Akta Notaris", nomor: a.nomor, tanggal: a.tanggal, uraian: a.jenis })),
+    ...legRows.map((l) => ({ key: `l-${l.id}`, href: `/legalisasi/${l.id}`, jenis: "Legalisasi", nomor: l.number, tanggal: l.date as Date | null, uraian: l.serviceType ?? "" })),
+    ...waarRows.map((w) => ({ key: `wm-${w.id}`, href: `/waarmerking/${w.id}`, jenis: "Waarmerking", nomor: w.number, tanggal: w.date as Date | null, uraian: w.serviceType ?? "" }))
+  ].sort((a, b) => (b.tanggal?.getTime() ?? 0) - (a.tanggal?.getTime() ?? 0));
   const aktaPerJob = new Map<string, typeof semuaAkta>();
   for (const a of semuaAkta) if (a.jobId) aktaPerJob.set(a.jobId, [...(aktaPerJob.get(a.jobId) ?? []), a]);
 
@@ -360,6 +370,45 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
           )}
         </Card>
       </div>
+
+      <Card>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-bold text-foreground">{tp("Riwayat Layanan")}</h2>
+          <span className="text-xs text-muted-foreground">
+            {riwayat.length} {tp("catatan")}
+          </span>
+        </div>
+        {riwayat.length === 0 ? (
+          <EmptyState title={tp("Belum ada akta, legalisasi, atau waarmerking.")} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="py-2 pr-3">{tp("Tanggal")}</th>
+                  <th className="py-2 pr-3">{tp("Layanan")}</th>
+                  <th className="py-2 pr-3">{tp("Nomor")}</th>
+                  <th className="py-2">{tp("Uraian")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {riwayat.map((r) => (
+                  <tr key={r.key} className="border-b border-border last:border-0">
+                    <td className="py-2 pr-3 text-muted-foreground">{r.tanggal ? formatDate(r.tanggal) : "-"}</td>
+                    <td className="py-2 pr-3">{tp(r.jenis)}</td>
+                    <td className="py-2 pr-3">
+                      <Link href={r.href} className="font-semibold text-primary hover:underline">
+                        {r.nomor || "-"}
+                      </Link>
+                    </td>
+                    <td className="py-2 text-foreground">{r.uraian || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
 
       {canViewDocuments && (
         <Card>

@@ -79,7 +79,8 @@ export function TrashList({ groups, canPurge }: { groups: TrashGroupView[]; canP
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{tp(g.type)}</p>
                 <p className="truncate text-sm font-semibold text-foreground">{g.label}</p>
                 <p className="text-xs text-muted-foreground">
-                  {[g.detail, extra.length ? `${tp("ikut:")} ${extra.map(([k, n]) => `${n} ${tp(k).toLowerCase()}`).join(", ")}` : null, `${tp("dihapus")} ${when(g.trashedAt)}${g.by ? ` ${tp("oleh")} ${g.by}` : ""}`]
+                  {[g.detail, extra.length ? `${tp("ikut:")} ${extra.map(([k, n]) => `${n} ${tp(k).toLowerCase()}`).join(", ")}` : null, `${tp("dihapus")} ${when(g.trashedAt)}${g.by ? ` ${tp("oleh")} ${g.by}` : ""}`,
+                    `${tp("terhapus otomatis dalam")} ${Math.max(0, 30 - Math.floor((Date.now() - new Date(g.trashedAt).getTime()) / 86400000))} ${tp("hari")}`]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>

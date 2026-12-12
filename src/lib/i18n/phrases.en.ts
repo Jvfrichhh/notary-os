@@ -1099,4 +1099,7 @@ export const PHRASES_EN: Record<string, string> = {
   "Ingatkan pembayaran": "Payment reminder",
   "Minta kelengkapan data": "Ask for missing details",
   "Pesan umum": "General message",
+  "Isi Tempat Sampah terhapus permanen otomatis setelah 30 hari.": "Items in the Trash are permanently deleted automatically after 30 days.",
+  "terhapus otomatis dalam": "auto-deleted in",
+  "hari": "days",
 };

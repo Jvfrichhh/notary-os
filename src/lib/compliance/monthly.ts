@@ -169,7 +169,7 @@ export function buildMpdReport(ym: string, d: MonthData): Buffer {
       header: ["No. Urut", "No. Akta", "Tanggal", "Sifat Akta", "Nama Penghadap / Pihak"],
       widths: [1, 1.3, 1.4, 3, 4],
       rows: nihil(
-        d.akta.map((r) => [String(r.sequenceNumber), r.deed.deedNumber, formatDate(r.deedDate), r.deedType, r.appearerName]),
+        d.akta.map((r) => [String(r.sequenceNumber), r.deed.deedNumber.split("/")[0], formatDate(r.deedDate), r.deedType, r.appearerName]),
         5
       )
     },

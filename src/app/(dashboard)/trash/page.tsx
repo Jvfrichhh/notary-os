@@ -40,7 +40,8 @@ export default async function TrashPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           {notary
             ? tp("Data yang dihapus tim. Pulihkan bila salah hapus, atau hapus permanen (tidak bisa dibatalkan).")
-            : tp("Data yang dihapus tim. Pulihkan bila salah hapus. Hapus permanen hanya bisa dilakukan Notaris.")}
+            : tp("Data yang dihapus tim. Pulihkan bila salah hapus. Hapus permanen hanya bisa dilakukan Notaris.")}{" "}
+          {tp("Isi Tempat Sampah terhapus permanen otomatis setelah 30 hari.")}
         </p>
       </div>
       <TrashList groups={groups} canPurge={notary} />

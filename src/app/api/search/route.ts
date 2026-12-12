@@ -3,8 +3,8 @@ import { getServerSession } from "next-auth";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { userHasPermission, PERMISSIONS } from "@/lib/permissions";
-import { NAV_SECTIONS } from "@/lib/navigation";
+import { getUserPermissions, userHasPermission, PERMISSIONS } from "@/lib/permissions";
+import { NAV_SECTIONS, canAccessNavItem } from "@/lib/navigation";
 
 /**
  * Pencarian global (bilah atas). Dibuat supaya "tinggal ketik, ketemu":
@@ -315,9 +315,11 @@ export async function GET(req: NextRequest) {
 
   // Menu / halaman: "kalender", "repertorium", "laporan"...
   const pages: Scored[] = [];
+  const perms = await getUserPermissions(userId);
   for (const sec of NAV_SECTIONS) {
     for (const it of sec.items) {
       if (it.notaryOnly && session.user.role !== "NOTARY") continue;
+      if (!canAccessNavItem(it, perms)) continue;
       const label = String(it.label);
       const n = normalize(label);
       if (tokens.every((tok) => n.includes(tok))) pages.push({ id: it.href, title: label, subtitle: "Buka halaman", href: it.href, score: score(q, tokens, label, null) + 5, at: 0 });

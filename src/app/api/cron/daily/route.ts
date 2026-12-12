@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { runDailyChecks } from "@/lib/compliance/daily";
+import { purgeExpired } from "@/lib/trash";
+import { writeAuditLog } from "@/lib/audit";
 
 function sameSecret(given: string, expected: string): boolean {
   const a = Buffer.from(given);
@@ -29,7 +31,13 @@ export async function GET(req: NextRequest) {
   }
   try {
     const result = await runDailyChecks();
-    return NextResponse.json({ ok: true, ...result });
+    // Tempat Sampah: isi yang lebih dari 30 hari dihapus permanen.
+    const trash = await purgeExpired().catch((e) => {
+      console.error("[cron] gagal mengosongkan Tempat Sampah", e);
+      return null;
+    });
+    if (trash?.purged) await writeAuditLog({ userId: null, action: "trash_auto_purged", entityType: "Trash", entityId: "auto", newValue: trash });
+    return NextResponse.json({ ok: true, ...result, trash });
   } catch (err) {
     console.error("[cron] pengecekan harian gagal", err);
     return NextResponse.json({ ok: false }, { status: 500 });

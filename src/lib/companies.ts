@@ -118,3 +118,113 @@ export async function updateCompanyAfterDeed(p: {
   });
   return Object.keys(changes).join(", ");
 }
+
+// ---------------------------------------------------------------------------
+// Isian awal & pembaruan untuk semua jenis badan usaha (PT, CV, Firma, Yayasan, Perkumpulan, Koperasi).
+// ---------------------------------------------------------------------------
+
+/** Kunci nama badan di tiap templat. */
+const NAME_KEY: Record<string, string> = {
+  peralihan_saham: "namaPt",
+  perubahan_pt: "namaPt",
+  pendirian_pt: "namaPt",
+  perubahan_cv: "namaCv",
+  pendirian_cv: "namaCv",
+  pendirian_firma: "namaFirma",
+  perubahan_yayasan: "nama",
+  perubahan_perkumpulan: "nama",
+  pendirian_yayasan: "namaYayasan",
+  pendirian_koperasi: "namaKoperasi"
+};
+
+const JENIS_OF: Record<string, string> = {
+  pendirian_pt: "PT",
+  pendirian_cv: "CV",
+  pendirian_firma: "Firma",
+  pendirian_yayasan: "Yayasan",
+  pendirian_koperasi: "Koperasi"
+};
+
+/** Isian awal draft dari Data Perseroan, sesuai kunci templatnya. Kosong bila templat bukan akta badan usaha. */
+export function prefillForTemplate(templateKey: string, c: Company): Record<string, unknown> {
+  const nameKey = NAME_KEY[templateKey];
+  if (!nameKey || templateKey.startsWith("pendirian_")) return {};
+  if (templateKey === "peralihan_saham" || templateKey === "perubahan_pt") {
+    const { pemegangSaham: _ps, sahamTotal, ...pt } = prefillFromCompany(c);
+    return { ...pt, ...(templateKey === "perubahan_pt" && sahamTotal ? { sahamTotal } : {}) };
+  }
+  const out: Record<string, unknown> = { [nameKey]: c.nama };
+  if (c.kedudukan) out.kedudukan = c.kedudukan;
+  if (c.aktaPendirian) out.aktaPendirian = c.aktaPendirian;
+  if (c.aktaPerubahan && (templateKey === "perubahan_yayasan" || templateKey === "perubahan_perkumpulan")) out.perubahanTerakhir = c.aktaPerubahan;
+  return out;
+}
+
+const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const personName = (o: unknown) => s((o as { nama?: unknown } | undefined)?.nama);
+
+/**
+ * Setelah akta pendirian badan usaha disahkan: buat Data Perseroan baru dari isi akta dan hubungkan ke
+ * pekerjaan. Mengembalikan id Data Perseroan yang dibuat (atau null).
+ */
+export async function createCompanyFromFounding(p: {
+  jobId: string;
+  clientId: string;
+  templateKey: string;
+  data: Record<string, unknown>;
+  deedNumber: string;
+  tanggalHuruf: string;
+  notarisNama: string;
+  userId: string;
+}): Promise<string | null> {
+  const jenis = JENIS_OF[p.templateKey];
+  const nama = s(p.data[NAME_KEY[p.templateKey] ?? ""]);
+  if (!jenis || !nama) return null;
+  const nomor = p.deedNumber.split("/")[0];
+  const nominal = num(p.data.nominal);
+  const holders: Holder[] =
+    p.templateKey === "pendirian_pt"
+      ? (Array.isArray(p.data.pendiri) ? p.data.pendiri : []).map((x) => ({ nama: personName((x as { orang?: unknown }).orang), jumlah: num((x as { saham?: unknown }).saham) })).filter((h) => h.nama && h.jumlah)
+      : [];
+  const officerList = (key: string, fallback: string): Officer[] =>
+    (Array.isArray(p.data[key]) ? (p.data[key] as unknown[]) : [])
+      .map((x) => ({ jabatan: s((x as { jabatan?: unknown }).jabatan) || fallback, nama: personName((x as { orang?: unknown }).orang) }))
+      .filter((o) => o.nama);
+  const pengurus = [...officerList("direksi", "Direktur"), ...officerList("komisaris", "Komisaris"), ...officerList("pembina", "Pembina"), ...officerList("pengurus", "Pengurus")];
+  const judul = { PT: "Akta Pendirian Perseroan Terbatas", CV: "Akta Pendirian Persekutuan Komanditer", Firma: "Akta Pendirian Firma", Yayasan: "Akta Pendirian Yayasan", Koperasi: "Akta Pendirian Koperasi" }[jenis];
+  const c = await prisma.company.create({
+    data: {
+      jenis,
+      nama,
+      kedudukan: s(p.data.kedudukan) || null,
+      alamat: s(p.data.alamat) || null,
+      aktaPendirian: `${judul} Nomor ${nomor} tanggal ${p.tanggalHuruf}, dibuat di hadapan ${p.notarisNama}`,
+      modalDasar: num(p.data.modalDasar) || null,
+      modalDisetor: holders.length && nominal ? totalShares(holders) * nominal : null,
+      nilaiNominal: nominal || null,
+      pemegangSaham: holders as never,
+      pengurus: pengurus as never,
+      clientId: p.clientId,
+      createdById: p.userId,
+      notes: "Dibuat otomatis dari akta pendirian. Lengkapi SK pengesahan setelah terbit."
+    }
+  });
+  await prisma.job.update({ where: { id: p.jobId }, data: { companyId: c.id } });
+  await writeAuditLog({ userId: p.userId, action: "company_created_from_deed", entityType: "Company", entityId: c.id, newValue: { nama, jenis, akta: p.deedNumber } });
+  return c.id;
+}
+
+/** Akta perubahan CV / yayasan / perkumpulan: catat perubahan terakhir, nama & kedudukan baru. */
+export async function updateEntityAfterChange(p: { companyId: string; templateKey: string; data: Record<string, unknown>; deedNumber: string; tanggalHuruf: string; notarisNama: string; userId: string }) {
+  if (!["perubahan_cv", "perubahan_yayasan", "perubahan_perkumpulan"].includes(p.templateKey)) return null;
+  const c = await prisma.company.findUnique({ where: { id: p.companyId } });
+  if (!c) return null;
+  const changes: Record<string, unknown> = {
+    aktaPerubahan: `akta Nomor ${p.deedNumber.split("/")[0]} tanggal ${p.tanggalHuruf}, dibuat di hadapan ${p.notarisNama}`
+  };
+  if (s(p.data.namaBaru)) changes.nama = s(p.data.namaBaru);
+  if (s(p.data.kedudukanBaru)) changes.kedudukan = s(p.data.kedudukanBaru);
+  await prisma.company.update({ where: { id: c.id }, data: changes as never });
+  await writeAuditLog({ userId: p.userId, action: "company_updated_from_deed", entityType: "Company", entityId: c.id, previousValue: { nama: c.nama, kedudukan: c.kedudukan, aktaPerubahan: c.aktaPerubahan }, newValue: { ...changes, akta: p.deedNumber } });
+  return Object.keys(changes).join(", ");
+}

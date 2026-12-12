@@ -18,7 +18,7 @@ import { createStatutoryTasks } from "@/lib/compliance/statutory";
 import { draftHash, reviewState } from "@/lib/deeds/review";
 import { renderDeed } from "@/lib/deeds/render";
 import { withOfficeIdentity } from "@/lib/officeSettings";
-import { prefillFromCompany, updateCompanyAfterDeed } from "@/lib/companies";
+import { createCompanyFromFounding, prefillForTemplate, updateCompanyAfterDeed, updateEntityAfterChange } from "@/lib/companies";
 import { tanggalHuruf } from "@/lib/deeds/words";
 import { namaPenandatanganNotaris } from "@/lib/deeds/common";
 import { stagesFor } from "@/lib/ppatStages";
@@ -127,10 +127,7 @@ export async function createDeedDraft(jobId: string, formData: FormData) {
   // Data Perseroan: bagian "Data perseroan" (nama, kedudukan, akta pendirian/perubahan, nominal) terisi
   // dari data badan usaha yang dihubungkan ke pekerjaan ini.
   const perseroan: Record<string, unknown> = {};
-  if (job.company && (templateKey === "peralihan_saham" || templateKey === "perubahan_pt")) {
-    const { pemegangSaham: _ps, sahamTotal, ...pt } = prefillFromCompany(job.company);
-    Object.assign(perseroan, pt, templateKey === "perubahan_pt" && sahamTotal ? { sahamTotal } : {});
-  }
+  if (job.company) Object.assign(perseroan, prefillForTemplate(templateKey, job.company));
   const data = { tanggalAkta: today, ...saksi, ...prefilled, ...perseroan };
 
   const draft = await prisma.deedDraft.create({
@@ -570,16 +567,13 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
 
   // Data Perseroan diperbarui dari akta yang baru disahkan (susunan saham, pengurus, perubahan AD terakhir).
   const jobCo = await prisma.job.findUnique({ where: { id: draft.job.id }, select: { companyId: true } });
+  const coArgs = { templateKey: draft.templateKey, data, deedNumber, tanggalHuruf: tanggalHuruf(tanggal), notarisNama: namaPenandatanganNotaris(data).nama, userId: user.id };
   if (jobCo?.companyId) {
-    await updateCompanyAfterDeed({
-      companyId: jobCo.companyId,
-      templateKey: draft.templateKey,
-      data,
-      deedNumber,
-      tanggalHuruf: tanggalHuruf(tanggal),
-      notarisNama: namaPenandatanganNotaris(data).nama,
-      userId: user.id
-    }).catch((e) => console.error("[perseroan] gagal memperbarui", e));
+    await updateCompanyAfterDeed({ companyId: jobCo.companyId, ...coArgs }).catch((e) => console.error("[perseroan] gagal memperbarui", e));
+    await updateEntityAfterChange({ companyId: jobCo.companyId, ...coArgs }).catch((e) => console.error("[perseroan] gagal memperbarui", e));
+  } else if (draft.templateKey.startsWith("pendirian_")) {
+    // Akta pendirian badan usaha: Data Perseroan dibuat otomatis dan dihubungkan ke pekerjaan.
+    await createCompanyFromFounding({ jobId: draft.job.id, clientId: draft.job.clientId, ...coArgs }).catch((e) => console.error("[perseroan] gagal membuat", e));
   }
 
   // Semua draft akta job ini sudah disahkan -> pekerjaan otomatis selesai.

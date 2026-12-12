@@ -421,9 +421,30 @@ async function purgeOne(type: TrashType, id: string, storageKeys: string[]) {
   }
 }
 
-/** Hapus permanen satu grup (Notaris). */
-export async function purgeGroup(groupId: string, userId: string) {
-  if (!(await isNotary(userId))) throw new TrashError("Hapus permanen hanya bisa dilakukan Notaris.");
+/** Isi Tempat Sampah dihapus permanen otomatis setelah sekian hari (oleh pengecekan harian). */
+export const TRASH_RETENTION_DAYS = 30;
+
+/** Hapus permanen grup yang sudah lebih dari TRASH_RETENTION_DAYS di Tempat Sampah. */
+export async function purgeExpired(): Promise<{ purged: number; failed: number }> {
+  const cutoff = new Date(Date.now() - TRASH_RETENTION_DAYS * 86400000);
+  const roots = await prisma.trashItem.findMany({ where: { trashedAt: { lt: cutoff } }, distinct: ["groupId"], select: { groupId: true }, take: 200 });
+  let purged = 0;
+  let failed = 0;
+  for (const r of roots) {
+    try {
+      await purgeGroup(r.groupId, null);
+      purged++;
+    } catch (e) {
+      failed++;
+      console.error("[trash] gagal hapus otomatis", r.groupId, e);
+    }
+  }
+  return { purged, failed };
+}
+
+/** Hapus permanen satu grup (Notaris; userId null = sistem, dari pengecekan harian). */
+export async function purgeGroup(groupId: string, userId: string | null) {
+  if (userId !== null && !(await isNotary(userId))) throw new TrashError("Hapus permanen hanya bisa dilakukan Notaris.");
   const items = await prisma.trashItem.findMany({ where: { groupId } });
   if (!items.length) throw new TrashError("Data sudah tidak ada di Tempat Sampah.");
   const root = items.find((i) => i.isRoot) ?? items[0]!;

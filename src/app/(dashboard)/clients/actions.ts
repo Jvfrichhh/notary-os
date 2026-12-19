@@ -8,6 +8,8 @@ import { assertPermission, PERMISSIONS, userHasPermission } from "@/lib/permissi
 import { writeAuditLog } from "@/lib/audit";
 import { requireUser } from "@/lib/session";
 import { createJobWithTemplate } from "@/lib/jobCreation";
+import { firstActiveNotaryId } from "@/lib/jobDefaults";
+import { isNotary } from "@/lib/trash";
 import { fromDateInput } from "@/lib/format";
 import { createPortalAccountForNewClient } from "@/lib/portalAccounts";
 import { createInvoiceForJob } from "@/lib/billing";
@@ -76,7 +78,7 @@ async function checkNewJobInput(
   formData: FormData
 ): Promise<{ service: { id: string; name: string } } | { error: ClientFormState }> {
   if (!(await userHasPermission(userId, PERMISSIONS.CREATE_JOBS))) {
-    return { error: { formError: "Hanya Notaris yang dapat membuat pekerjaan." } };
+    return { error: { formError: "Akun Anda belum punya izin membuat pekerjaan. Minta Notaris mengaturnya di Admin → Peran." } };
   }
   const serviceTypeId = String(formData.get("serviceTypeId") ?? "").trim();
   if (!serviceTypeId) return { error: { errors: { serviceTypeId: ["Pilih layanan yang diminta."] } } };
@@ -91,8 +93,13 @@ async function createJobFromForm(clientId: string, service: { id: string; name: 
   const note = String(formData.get("jobDescription") ?? "").trim();
   const description = [note || service.name, ptChanges.length ? `Perubahan: ${ptChanges.join(", ")}` : ""].filter(Boolean).join(" — ");
   const deadlineRaw = String(formData.get("jobDeadline") ?? "").trim();
-  const picId = String(formData.get("jobPicId") ?? "").trim();
+  const picRaw = String(formData.get("jobPicId") ?? "").trim();
   const priority = String(formData.get("jobPriority") ?? "NORMAL");
+  // Staf yang membuat pekerjaan tanpa memilih PIC otomatis menjadi PIC-nya;
+  // Notaris tetap tercatat sebagai Notaris penanggung jawab.
+  const creatorIsNotary = await isNotary(userId);
+  const picId = picRaw || (creatorIsNotary ? "" : userId);
+  const notaryId = creatorIsNotary ? userId : await firstActiveNotaryId();
   const job = await createJobWithTemplate(
     {
       clientId,
@@ -101,7 +108,7 @@ async function createJobFromForm(clientId: string, service: { id: string; name: 
       deadline: fromDateInput(deadlineRaw),
       picId: picId || null,
       priority: (["LOW", "NORMAL", "HIGH", "URGENT"].includes(priority) ? priority : "NORMAL") as "LOW" | "NORMAL" | "HIGH" | "URGENT",
-      notaryId: userId
+      notaryId
     },
     userId
   );

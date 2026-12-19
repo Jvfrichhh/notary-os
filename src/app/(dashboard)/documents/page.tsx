@@ -14,6 +14,8 @@ export const dynamic = "force-dynamic";
 
 const CATEGORIES = ["CLIENT_DOCUMENT", "WORKING_DOCUMENT", "FINAL_DOCUMENT", "SUPPORTING_DOCUMENT"] as const;
 const PAGE_SIZE = 20;
+/** Batas dokumen dalam satu folder klien (dikelompokkan per pekerjaan, tanpa halaman). */
+const FOLDER_DOC_LIMIT = 500;
 const FOLDER_LIMIT = 60;
 /** Nilai clientId untuk folder dokumen yang tidak terkait klien mana pun. */
 const NO_CLIENT = "none";
@@ -264,7 +266,7 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
         uploader: { select: { name: true } },
         uploadedByClientAccount: { select: { name: true } }
       },
-      take: 500
+      take: FOLDER_DOC_LIMIT
     });
 
     // Kelompok: per pekerjaan (terbaru dahulu), lalu dokumen umum klien.
@@ -286,6 +288,11 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
     return (
       <div className="space-y-6">
         {header}
+        {docs.length >= FOLDER_DOC_LIMIT && (
+          <p className="rounded-md bg-status-due-soon/10 px-3 py-2 text-sm text-foreground">
+            {tp("Folder ini berisi lebih dari")} {FOLDER_DOC_LIMIT} {tp("dokumen; yang tampil hanya yang terbaru. Pakai kolom pencarian untuk menemukan dokumen lama.")}
+          </p>
+        )}
         <Card className="!p-0">
           <div className="flex flex-col gap-3 border-b border-border p-4">
             <nav className="flex flex-wrap items-center gap-1 text-sm">

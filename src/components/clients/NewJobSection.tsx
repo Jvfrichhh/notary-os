@@ -4,7 +4,28 @@ import { useState } from "react";
 import { PT_CHANGE_OPTIONS } from "@/lib/serviceOptions";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
 
-export type ServiceOption = { id: string; name: string; category: string | null };
+export type ServiceOption = {
+  id: string;
+  name: string;
+  category: string | null;
+  /** Honorarium standar dari Daftar Tarif (mengisi awal biaya jasa). */
+  feeDefault?: number | null;
+  /** Tenggat standar (hari) untuk jenis layanan ini. */
+  deadlineDays?: number | null;
+};
+
+/** yyyy-mm-dd lokal untuk hari ini + n hari (Sabtu/Minggu digeser ke Senin). */
+function dateInputPlus(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + Math.max(0, Math.round(days)));
+  const dow = d.getDay();
+  if (dow === 6) d.setDate(d.getDate() + 2);
+  else if (dow === 0) d.setDate(d.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const formatRupiah = (n: number) => new Intl.NumberFormat("id-ID").format(n);
 export type StaffOption = { id: string; name: string };
 
 const fieldClass =
@@ -34,6 +55,18 @@ export function NewJobSection({
   const tp = usePhrase();
   const [enabled, setEnabled] = useState(true);
   const [serviceId, setServiceId] = useState("");
+  const [deadline, setDeadline] = useState("");
+  const [fee, setFee] = useState("");
+
+  // Pilih layanan -> target selesai & biaya jasa terisi dari tenggat standar
+  // dan Daftar Tarif (tetap bisa diubah).
+  const chooseService = (id: string) => {
+    setServiceId(id);
+    const s = services.find((x) => x.id === id);
+    if (!s) return;
+    if (s.deadlineDays != null) setDeadline(dateInputPlus(s.deadlineDays));
+    setFee(s.feeDefault ? formatRupiah(s.feeDefault) : "");
+  };
   const selected = services.find((s) => s.id === serviceId);
   const isPtChange = selected?.name === "Akta Perubahan PT";
 
@@ -66,7 +99,7 @@ export function NewJobSection({
               id="serviceTypeId"
               name="serviceTypeId"
               value={serviceId}
-              onChange={(e) => setServiceId(e.target.value)}
+              onChange={(e) => chooseService(e.target.value)}
               className={fieldClass}
             >
               <option value="">{tp("— Pilih jenis akta / layanan —")}</option>
@@ -102,7 +135,12 @@ export function NewJobSection({
             <label htmlFor="jobDeadline" className="mb-1 block text-sm font-medium text-foreground">
               {tp("Target selesai")}
             </label>
-            <input id="jobDeadline" name="jobDeadline" type="date" className={fieldClass} />
+            <input id="jobDeadline" name="jobDeadline" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className={fieldClass} />
+            {selected?.deadlineDays != null && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {tp("Standar")} {selected.deadlineDays} {tp("hari; boleh diubah.")}
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor="jobPriority" className="mb-1 block text-sm font-medium text-foreground">
@@ -135,7 +173,8 @@ export function NewJobSection({
                 <label htmlFor="jobFee" className="mb-1 block text-sm font-medium text-foreground">
                   {tp("Biaya jasa (Rp)")}
                 </label>
-                <input id="jobFee" name="jobFee" inputMode="numeric" placeholder={tp("opsional")} className={fieldClass} />
+                <input id="jobFee" name="jobFee" inputMode="numeric" placeholder={tp("opsional")} value={fee} onChange={(e) => setFee(e.target.value)} className={fieldClass} />
+                {selected?.feeDefault ? <p className="mt-1 text-xs text-muted-foreground">{tp("Dari Daftar Tarif.")}</p> : null}
               </div>
               <div>
                 <label htmlFor="jobDp" className="mb-1 block text-sm font-medium text-foreground">

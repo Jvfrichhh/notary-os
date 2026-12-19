@@ -304,6 +304,8 @@ model ServiceType {
   /// Daftar Tarif: honorarium standar & biaya instansi standar (mengisi awal tagihan baru).
   feeDefault        Decimal? @db.Decimal(20, 2)
   agencyFeeDefault  Decimal? @db.Decimal(20, 2)
+  /// Tenggat standar (hari) untuk pekerjaan baru; kosong = 14 hari.
+  defaultDeadlineDays Int?
   id          String   @id @default(cuid())
   name        String   @unique
   description String?

@@ -68,9 +68,14 @@ export async function saveTarif(_prev: TitipanState, formData: FormData): Promis
     const n = Number(String(v ?? "").replace(/[^\d]/g, ""));
     return n > 0 ? n : null;
   };
+  // Tenggat standar 1–365 hari; kosong = 14 hari.
+  const days = (v: FormDataEntryValue | null) => {
+    const n = Math.round(Number(String(v ?? "").replace(/[^\d]/g, "")));
+    return n >= 1 && n <= 365 ? n : null;
+  };
   let n = 0;
   for (const id of ids) {
-    await prisma.serviceType.update({ where: { id }, data: { feeDefault: money(formData.get(`fee_${id}`)), agencyFeeDefault: money(formData.get(`agency_${id}`)) } });
+    await prisma.serviceType.update({ where: { id }, data: { feeDefault: money(formData.get(`fee_${id}`)), agencyFeeDefault: money(formData.get(`agency_${id}`)), defaultDeadlineDays: days(formData.get(`days_${id}`)) } });
     n++;
   }
   await writeAuditLog({ userId: user.id, action: "tarif_saved", entityType: "ServiceType", entityId: "all", newValue: { count: n } });

@@ -8,11 +8,15 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { Pager } from "@/components/ui/Pager";
+import type { Prisma } from "@prisma/client";
+
+const PAGE_SIZE = 50;
 
 export const dynamic = "force-dynamic";
 
 interface ClientsPageProps {
-  searchParams: { q?: string; status?: string };
+  searchParams: { q?: string; status?: string; page?: string };
 }
 
 export default async function ClientsPage(props: Async<ClientsPageProps>) {
@@ -24,8 +28,8 @@ export default async function ClientsPage(props: Async<ClientsPageProps>) {
   const q = searchParams.q?.trim() ?? "";
   const statusFilter = searchParams.status === "ARCHIVED" ? "ARCHIVED" : "ACTIVE";
 
-  const clients = await prisma.client.findMany({
-    where: {
+  const page = Math.max(1, Math.floor(Number(searchParams.page) || 1));
+  const where: Prisma.ClientWhereInput = {
       status: statusFilter,
       ...(q
         ? {
@@ -38,8 +42,23 @@ export default async function ClientsPage(props: Async<ClientsPageProps>) {
             ]
           }
         : {})
-    },
+  };
+  const total = await prisma.client.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const current = Math.min(page, totalPages);
+  const pageHref = (n: number) => {
+    const p = new URLSearchParams();
+    if (q) p.set("q", q);
+    if (statusFilter === "ARCHIVED") p.set("status", "ARCHIVED");
+    if (n > 1) p.set("page", String(n));
+    const qs = p.toString();
+    return `/clients${qs ? `?${qs}` : ""}`;
+  };
+  const clients = await prisma.client.findMany({
+    where,
     orderBy: { createdAt: "desc" },
+    skip: (current - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
     include: { _count: { select: { jobs: { where: { recordStatus: { not: "TRASHED" } } }, visits: true } } }
   });
 
@@ -145,6 +164,14 @@ export default async function ClientsPage(props: Async<ClientsPageProps>) {
             </table>
           </div>
         )}
+        <Pager
+          page={current}
+          totalPages={totalPages}
+          summary={`${tp("Halaman")} ${current} ${tp("dari")} ${totalPages} (${total} ${tp("klien")})`}
+          prevLabel={tp("Sebelumnya")}
+          nextLabel={tp("Berikutnya")}
+          hrefFor={pageHref}
+        />
       </Card>
     </div>
   );

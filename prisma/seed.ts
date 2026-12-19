@@ -27,9 +27,12 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
   // (create_clients, create_jobs); fitur Visits tidak dipakai lagi oleh siapa pun.
   NOTARY: PERMISSIONS.filter((p) => p !== "view_visits" && p !== "create_visits"),
   STAFF: [
-    "view_clients",
-    "view_jobs", "edit_jobs",
-    "view_documents", "upload_documents"
+    "view_clients", "create_clients", "edit_clients",
+    "view_jobs", "create_jobs", "edit_jobs",
+    "view_documents", "upload_documents",
+    "view_minuta", "edit_minuta", "view_repertorium",
+    "view_legalisasi", "edit_legalisasi",
+    "view_waarmerking", "edit_waarmerking"
   ],
 };
 

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { generateJobNumber } from "@/lib/idGenerators";
 import { writeAuditLog } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
+import { addDaysSkipWeekend, DEFAULT_DEADLINE_DAYS } from "@/lib/jobDefaults";
 
 /**
  * Satu-satunya cara membuat Job beserta checklist + tugas dari Service
@@ -26,6 +27,16 @@ export async function createJobWithTemplate(
 ) {
   const jobNumber = await generateJobNumber();
 
+  // Tanpa target selesai -> pakai tenggat standar jenis layanan (atau 14 hari),
+  // supaya setiap pekerjaan muncul di halaman Tenggat dan pengingat harian.
+  let deadline = input.deadline ?? null;
+  if (!deadline) {
+    const st = input.serviceTypeId
+      ? await prisma.serviceType.findUnique({ where: { id: input.serviceTypeId }, select: { defaultDeadlineDays: true } })
+      : null;
+    deadline = addDaysSkipWeekend(new Date(), st?.defaultDeadlineDays ?? DEFAULT_DEADLINE_DAYS);
+  }
+
   const job = await prisma.job.create({
     data: {
       jobNumber,
@@ -36,7 +47,7 @@ export async function createJobWithTemplate(
       priority: input.priority ?? "NORMAL",
       // Sudah ada PIC = langsung dikerjakan; tanpa PIC menunggu di Inbox.
       status: input.picId ? "IN_PROGRESS" : "INBOX",
-      deadline: input.deadline ?? null,
+      deadline,
       picId: input.picId ?? null,
       reviewerId: input.reviewerId ?? null,
       notaryId: input.notaryId ?? null,
@@ -69,7 +80,7 @@ export async function createJobWithTemplate(
 
   await writeAuditLog({ userId: createdByUserId, action: "job_created", entityType: "Job", entityId: job.id, newValue: job });
 
-  if (job.picId) {
+  if (job.picId && job.picId !== createdByUserId) {
     await createNotification({
       userId: job.picId,
       type: "assignment",

@@ -15,6 +15,7 @@ import { archiveClient, createJobForClient, recordDataConsent, recordPpatkReport
 import { ClientNewJobForm } from "@/components/clients/ClientNewJobForm";
 import { PortalAccountBanner } from "@/components/clients/PortalAccountBanner";
 import { ClientPortalAccess } from "@/components/clients/ClientPortalAccess";
+import { serviceOptionsForNewJob } from "@/lib/jobDefaults";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
 
@@ -101,11 +102,7 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
     : null;
   const [services, staff] = showNewJob
     ? await Promise.all([
-        prisma.serviceType.findMany({
-          where: { isActive: true },
-          orderBy: [{ category: "asc" }, { name: "asc" }],
-          select: { id: true, name: true, category: true }
-        }),
+        serviceOptionsForNewJob(),
         prisma.user.findMany({ where: { isActive: true, role: { name: "STAFF" } }, orderBy: { name: "asc" }, select: { id: true, name: true } })
       ])
     : [[], []];
@@ -339,7 +336,7 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
           <Card>
             <h2 className="mb-1 text-base font-bold text-foreground">{tp("+ Pekerjaan baru")}</h2>
             <p className="mb-3 text-xs text-muted-foreground">{tp("Klien lama datang lagi? Buat pekerjaan baru di sini tanpa menambah data klien.")}</p>
-            <ClientNewJobForm action={createJobForClient.bind(null, client.id)} services={services} staff={staff} withBilling={canBill} />
+            <ClientNewJobForm action={createJobForClient.bind(null, client.id)} services={services} staff={staff} defaultPicId={staff.some((s) => s.id === user.id) ? user.id : undefined} withBilling={canBill} />
           </Card>
         )}
 

@@ -2,6 +2,7 @@ import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { Card } from "@/components/ui/Card";
+import { serviceOptionsForNewJob } from "@/lib/jobDefaults";
 import { ClientForm } from "@/components/clients/ClientForm";
 import { createClient } from "@/app/(dashboard)/clients/actions";
 import { getT } from "@/lib/i18n/server";
@@ -13,15 +14,11 @@ export default async function NewClientPage() {
   const user = await requirePermission(PERMISSIONS.CREATE_CLIENTS);
   const canCreateJobs = await userHasPermission(user.id, PERMISSIONS.CREATE_JOBS);
   const canBill = await userHasPermission(user.id, PERMISSIONS.EDIT_FINANCE);
-  let services: { id: string; name: string; category: string | null }[] = [];
+  let services: Awaited<ReturnType<typeof serviceOptionsForNewJob>> = [];
   let staff: { id: string; name: string }[] = [];
   if (canCreateJobs) {
     [services, staff] = await Promise.all([
-      prisma.serviceType.findMany({
-        where: { isActive: true },
-        orderBy: [{ category: "asc" }, { name: "asc" }],
-        select: { id: true, name: true, category: true }
-      }),
+      serviceOptionsForNewJob(),
       prisma.user.findMany({
         // PIC = staf pelaksana; notaris sendiri tidak dipilih sebagai PIC.
         where: { isActive: true, role: { name: "STAFF" } },
@@ -44,7 +41,7 @@ export default async function NewClientPage() {
         <ClientForm
           action={createClient}
           cancelHref="/clients"
-          newJob={canCreateJobs ? { services, staff, withBilling: canBill } : undefined}
+          newJob={canCreateJobs ? { services, staff, withBilling: canBill, defaultPicId: staff.some((s) => s.id === user.id) ? user.id : undefined } : undefined}
         />
       </Card>
     </div>

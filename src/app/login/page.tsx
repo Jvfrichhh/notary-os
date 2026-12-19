@@ -140,6 +140,9 @@ function LoginForm() {
           >
             {loading ? t("common.processing") : t("login.submit")}
           </button>
+          <p className="text-center text-xs text-muted-foreground">
+            {tp("Lupa password? Minta Notaris meresetnya di Admin → Pengguna.")}
+          </p>
         </form>
 
         <p className="mt-6 text-xs text-muted-foreground">

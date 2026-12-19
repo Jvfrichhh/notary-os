@@ -11,11 +11,17 @@ import { JOB_STATUSES } from "@/lib/jobStatus";
 import { cn } from "@/lib/utils";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { Pager } from "@/components/ui/Pager";
+import type { Prisma } from "@prisma/client";
+
+const PAGE_SIZE = 50;
+/** Kanban menampilkan semua kolom sekaligus; dibatasi supaya tetap ringan. */
+const KANBAN_LIMIT = 300;
 
 export const dynamic = "force-dynamic";
 
 interface JobsPageProps {
-  searchParams: { view?: string; q?: string; status?: string; mine?: string };
+  searchParams: { view?: string; q?: string; status?: string; mine?: string; nopic?: string; page?: string };
 }
 
 export default async function JobsPage(props: Async<JobsPageProps>) {
@@ -28,11 +34,13 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
   const q = searchParams.q?.trim() ?? "";
   const mine = searchParams.mine === "1";
   const statusFilter = JOB_STATUSES.find((s) => s === searchParams.status);
+  const noPic = searchParams.nopic === "1";
+  const page = Math.max(1, Math.floor(Number(searchParams.page) || 1));
 
-  const jobs = await prisma.job.findMany({
-    where: {
+  const where: Prisma.JobWhereInput = {
       recordStatus: "ACTIVE",
       ...(mine ? { picId: user.id } : {}),
+      ...(noPic ? { picId: null, status: { notIn: ["COMPLETED", "CANCELLED"] } } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
       ...(q
         ? {
@@ -43,17 +51,36 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
             ]
           }
         : {})
-    },
+  };
+  const [total, noPicCount] = await Promise.all([
+    prisma.job.count({ where }),
+    prisma.job.count({ where: { recordStatus: "ACTIVE", picId: null, status: { notIn: ["COMPLETED", "CANCELLED"] } } })
+  ]);
+  const totalPages = view === "kanban" ? 1 : Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const jobs = await prisma.job.findMany({
+    where,
     orderBy: { createdAt: "desc" },
-    include: { client: true, pic: true, serviceType: true }
+    select: {
+      id: true,
+      jobNumber: true,
+      description: true,
+      status: true,
+      deadline: true,
+      client: { select: { id: true, fullName: true } },
+      pic: { select: { name: true } },
+      serviceType: { select: { name: true } }
+    },
+    ...(view === "kanban" ? { take: KANBAN_LIMIT } : { skip: (Math.min(page, totalPages) - 1) * PAGE_SIZE, take: PAGE_SIZE })
   });
 
-  const qsSuffix = `${q ? `&q=${encodeURIComponent(q)}` : ""}${mine ? "&mine=1" : ""}${statusFilter ? `&status=${statusFilter}` : ""}`;
-  const filterLink = (opts: { mine?: boolean; status?: string }) => {
+  const qsSuffix = `${q ? `&q=${encodeURIComponent(q)}` : ""}${mine ? "&mine=1" : ""}${noPic ? "&nopic=1" : ""}${statusFilter ? `&status=${statusFilter}` : ""}`;
+  const pageHref = (n: number) => `/jobs?view=table${qsSuffix}${n > 1 ? `&page=${n}` : ""}`;
+  const filterLink = (opts: { mine?: boolean; status?: string; nopic?: boolean }) => {
     const p = new URLSearchParams();
     if (view === "kanban") p.set("view", "kanban");
     if (q) p.set("q", q);
     if (opts.mine) p.set("mine", "1");
+    if (opts.nopic) p.set("nopic", "1");
     if (opts.status) p.set("status", opts.status);
     const qs = p.toString();
     return `/jobs${qs ? `?${qs}` : ""}`;
@@ -89,14 +116,16 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
           {view === "kanban" && <input type="hidden" name="view" value="kanban" />}
           {mine && <input type="hidden" name="mine" value="1" />}
           {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
+          {noPic && <input type="hidden" name="nopic" value="1" />}
         </form>
 
         <div className="flex flex-wrap gap-1 text-xs">
           {[
-            { label: "Semua", href: filterLink({}), active: !mine && !statusFilter },
-            { label: "Job Saya", href: filterLink({ mine: true }), active: mine && !statusFilter },
-            { label: "Menunggu Persetujuan", href: filterLink({ status: "REVIEW" }), active: statusFilter === "REVIEW" },
-            { label: "Siap Tanda Tangan", href: filterLink({ status: "READY_FOR_SIGNING" }), active: statusFilter === "READY_FOR_SIGNING" }
+            { label: tp("Semua"), href: filterLink({}), active: !mine && !noPic && !statusFilter },
+            { label: tp("Job Saya"), href: filterLink({ mine: true }), active: mine && !statusFilter },
+            { label: `${tp("Belum ada PIC")} (${noPicCount})`, href: filterLink({ nopic: true }), active: noPic && !statusFilter },
+            { label: tp("Menunggu Persetujuan"), href: filterLink({ status: "REVIEW" }), active: statusFilter === "REVIEW" },
+            { label: tp("Siap Tanda Tangan"), href: filterLink({ status: "READY_FOR_SIGNING" }), active: statusFilter === "READY_FOR_SIGNING" }
           ].map((f) => (
             <Link
               key={f.label}
@@ -130,12 +159,18 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
       {jobs.length === 0 ? (
         <Card>
           <EmptyState
-            title={mine || statusFilter ? tp("Tidak ada pekerjaan untuk filter ini.") : tp("Belum ada pekerjaan.")}
-            actionLabel={canCreate && !mine && !statusFilter ? "Tambah Klien & Pekerjaan" : undefined}
+            title={mine || noPic || statusFilter ? tp("Tidak ada pekerjaan untuk filter ini.") : tp("Belum ada pekerjaan.")}
+            actionLabel={canCreate && !mine && !noPic && !statusFilter ? tp("Tambah Klien & Pekerjaan") : undefined}
             actionHref="/clients/new"
           />
         </Card>
       ) : view === "kanban" ? (
+        <>
+        {total > KANBAN_LIMIT && (
+          <p className="text-xs text-muted-foreground">
+            {tp("Menampilkan")} {KANBAN_LIMIT} {tp("pekerjaan terbaru dari")} {total}. {tp("Pakai tampilan Tabel atau pencarian untuk yang lebih lama.")}
+          </p>
+        )}
         <div className="flex gap-4 overflow-x-auto pb-2">
           {JOB_STATUSES.map((status) => {
             const columnJobs = jobs.filter((j) => j.status === status);
@@ -170,6 +205,7 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
             );
           })}
         </div>
+        </>
       ) : (
         <Card className="!p-0">
           <div className="overflow-x-auto">
@@ -209,6 +245,14 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
               </tbody>
             </table>
           </div>
+          <Pager
+            page={Math.min(page, totalPages)}
+            totalPages={totalPages}
+            summary={`${tp("Halaman")} ${Math.min(page, totalPages)} ${tp("dari")} ${totalPages} (${total} ${tp("pekerjaan")})`}
+            prevLabel={tp("Sebelumnya")}
+            nextLabel={tp("Berikutnya")}
+            hrefFor={pageHref}
+          />
         </Card>
       )}
     </div>

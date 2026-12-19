@@ -57,6 +57,8 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
     prisma.job.count({ where: { recordStatus: "ACTIVE", picId: null, status: { notIn: ["COMPLETED", "CANCELLED"] } } })
   ]);
   const totalPages = view === "kanban" ? 1 : Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const skip: number = view === "kanban" ? 0 : (Math.min(page, totalPages) - 1) * PAGE_SIZE;
+  const take: number = view === "kanban" ? KANBAN_LIMIT : PAGE_SIZE;
   const jobs = await prisma.job.findMany({
     where,
     orderBy: { createdAt: "desc" },
@@ -70,7 +72,8 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
       pic: { select: { name: true } },
       serviceType: { select: { name: true } }
     },
-    ...(view === "kanban" ? { take: KANBAN_LIMIT } : { skip: (Math.min(page, totalPages) - 1) * PAGE_SIZE, take: PAGE_SIZE })
+    skip,
+    take
   });
 
   const qsSuffix = `${q ? `&q=${encodeURIComponent(q)}` : ""}${mine ? "&mine=1" : ""}${noPic ? "&nopic=1" : ""}${statusFilter ? `&status=${statusFilter}` : ""}`;

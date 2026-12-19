@@ -1,4 +1,5 @@
 import { TrashButton } from "@/components/trash/TrashButton";
+import { isNotary } from "@/lib/trash";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -82,7 +83,7 @@ export default async function LegalisasiDetailPage(props: Async<{ params: { id: 
       </Card>
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
-          <TrashButton type="legalisasi" id={record.id} />
+          {(await isNotary(user.id)) && <TrashButton type="legalisasi" id={record.id} />}
           <Link href={`/legalisasi/${record.id}/edit`} className="rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
             {tp("Edit")}
           </Link>

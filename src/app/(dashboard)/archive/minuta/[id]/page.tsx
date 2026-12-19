@@ -1,4 +1,5 @@
 import { TrashButton } from "@/components/trash/TrashButton";
+import { isNotary } from "@/lib/trash";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -195,7 +196,7 @@ export default async function MinutaDetailPage(props: Async<{ params: { id: stri
               </button>
             </form>
           )}
-          <div className="mt-2"><TrashButton type="minuta" id={minuta.id}  compact={false} /></div>
+          {(await isNotary(user.id)) && <div className="mt-2"><TrashButton type="minuta" id={minuta.id} compact={false} /></div>}
         </Card>
       )}
     </div>

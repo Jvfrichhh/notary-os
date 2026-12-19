@@ -1,4 +1,5 @@
 import { TrashButton } from "@/components/trash/TrashButton";
+import { isNotary } from "@/lib/trash";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -324,7 +325,7 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
                   </button>
                 </form>
               )}
-              <div className="mt-2"><TrashButton type="deed" id={deed.id}  compact={false} /></div>
+              {(await isNotary(user.id)) && <div className="mt-2"><TrashButton type="deed" id={deed.id} compact={false} /></div>}
             </Card>
           )}
         </div>

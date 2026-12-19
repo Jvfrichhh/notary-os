@@ -93,7 +93,17 @@ export function isTrashType(v: unknown): v is TrashType {
 
 export class TrashError extends Error {}
 
+/**
+ * Catatan resmi bernomor (akta, minuta, buku legalisasi/waarmerking, wasiat,
+ * repertorium, akta PPAT) hanya boleh dipindah ke Tempat Sampah oleh Notaris,
+ * walaupun staf punya izin mengedit catatan tersebut.
+ */
+export const NOTARY_ONLY_TRASH: ReadonlySet<TrashType> = new Set<TrashType>([
+  "deed", "minuta", "salinan", "grosse", "kutipan", "legalisasi", "waarmerking", "wasiat", "repertorium", "ppatDeed"
+]);
+
 export async function canTrash(userId: string, type: TrashType) {
+  if (NOTARY_ONLY_TRASH.has(type) && !(await isNotary(userId))) return false;
   return userHasPermission(userId, TRASH_PERMISSION[type]);
 }
 

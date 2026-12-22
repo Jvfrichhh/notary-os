@@ -198,7 +198,7 @@ function SurfaceGlass({ el, frost, photo }: { el: HTMLElement; frost: number; ph
   }, [el, on]);
 
   if (!on || !size) return null;
-  // Panel fungsional (sidebar, topbar, dok, menu) dibiaskan kuat; kartu konten lembut.
+  // Panel fungsional (sidebar, topbar, dok, menu) dibiaskan; kartu konten hanya blur.
   const functional = el.matches(FUNCTIONAL);
   return createPortal(<LiquidLayer w={size.w} h={size.h} r={size.r} strong={functional} blur={Math.max(4, frost * 30) + (photo ? 10 : 0)} />, el);
 }
@@ -272,17 +272,21 @@ function displacementMapFor(w: number, h: number, r: number, band: number): stri
 }
 
 function LiquidLayer({ w, h, r, strong, blur }: { w: number; h: number; r: number; strong: boolean; blur: number }) {
+  // Kartu konten ikut bergulir: pembiasan SVG-nya harus dihitung ulang di setiap frame dan membuat
+  // scroll patah-patah (terukur ±40x lebih berat). Kartu cukup blur; pembiasan tepi hanya untuk
+  // panel yang diam (sidebar, bilah atas, menu).
   const id = `lg${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const band = strong ? Math.min(30, Math.min(w, h) / 3) : Math.min(18, Math.min(w, h) / 4);
-  const scale = strong ? 34 : 18;
+  const band = Math.min(30, Math.min(w, h) / 3);
+  const scale = 34;
   // Peta dibuat per kelipatan 16px (diregangkan pas ke ukuran asli), supaya saat jendela
   // di-resize tidak membuat ulang peta di setiap frame.
   const bw = Math.max(16, Math.round(w / 16) * 16);
   const bh = Math.max(16, Math.round(h / 16) * 16);
-  const map = displacementMapFor(bw, bh, Math.round(r), Math.round(band));
-  if (!map) return null;
+  const map = strong ? displacementMapFor(bw, bh, Math.round(r), Math.round(band)) : "";
+  if (strong && !map) return null;
   return (
     <div className="lg-layer" aria-hidden="true">
+      {strong && (
       <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
         <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
           <feImage href={map} x="0" y="0" width={w} height={h} preserveAspectRatio="none" result="MAP" />
@@ -297,12 +301,13 @@ function LiquidLayer({ w, h, r, strong, blur }: { w: number; h: number; r: numbe
           <feBlend in="RG" in2="B" mode="screen" />
         </filter>
       </svg>
+      )}
       <span
         className="lg-warp"
         style={{
           WebkitBackdropFilter: `blur(${blur.toFixed(1)}px) saturate(150%)`,
           backdropFilter: `blur(${blur.toFixed(1)}px) saturate(150%)`,
-          filter: `url(#${id})`
+          filter: strong ? `url(#${id})` : undefined
         }}
       />
     </div>

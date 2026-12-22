@@ -316,7 +316,13 @@ function DesktopSidebar({ sections, pathname, defaultMini }: { sections: NavSect
       onScrollCapture={hideTip}
     >
       <SidebarPanel sections={sections} pathname={pathname} />
-      <button type="button" onClick={toggle} aria-expanded={!mini} aria-label={mini ? t("nav.expand") : t("nav.collapse")} title={`${mini ? t("nav.expand") : t("nav.collapse")} (Ctrl+B)`} className="side-toggle">
+      {/* Bereaksi saat DITEKAN: tombolnya ikut bergeser, jadi "click" (tekan + lepas di elemen yang
+          sama) bisa gagal bila ditekan lagi selagi bergerak. onClick hanya untuk keyboard (detail 0). */}
+      <button
+        type="button"
+        onPointerDown={(e) => e.button === 0 && toggle()}
+        onClick={(e) => e.detail === 0 && toggle()}
+        aria-expanded={!mini} aria-label={mini ? t("nav.expand") : t("nav.collapse")} title={`${mini ? t("nav.expand") : t("nav.collapse")} (Ctrl+B)`} className="side-toggle">
         <ChevronLeft className="h-4 w-4" />
       </button>
       <span aria-hidden="true" className="side-tip" data-show={tip.show ? "" : undefined} style={{ top: tip.top }}>

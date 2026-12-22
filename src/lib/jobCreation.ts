@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { generateJobNumber } from "@/lib/idGenerators";
 import { writeAuditLog } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
+import { getJakartaToday } from "@/lib/format";
 import { addDaysSkipWeekend, DEFAULT_DEADLINE_DAYS } from "@/lib/jobDefaults";
 
 /**
@@ -34,7 +35,7 @@ export async function createJobWithTemplate(
     const st = input.serviceTypeId
       ? await prisma.serviceType.findUnique({ where: { id: input.serviceTypeId }, select: { defaultDeadlineDays: true } })
       : null;
-    deadline = addDaysSkipWeekend(new Date(), st?.defaultDeadlineDays ?? DEFAULT_DEADLINE_DAYS);
+    deadline = addDaysSkipWeekend(getJakartaToday(), st?.defaultDeadlineDays ?? DEFAULT_DEADLINE_DAYS);
   }
 
   const job = await prisma.job.create({

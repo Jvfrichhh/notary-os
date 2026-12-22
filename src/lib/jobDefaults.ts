@@ -3,14 +3,13 @@ import { prisma } from "@/lib/prisma";
 /** Tenggat standar bila jenis layanan belum diatur (hari kalender). */
 export const DEFAULT_DEADLINE_DAYS = 14;
 
-/** Tanggal + n hari; bila jatuh di Sabtu/Minggu digeser ke Senin. */
+/** Tanggal (UTC-midnight, mis. getJakartaToday()) + n hari; bila jatuh di Sabtu/Minggu digeser ke Senin. */
 export function addDaysSkipWeekend(from: Date, days: number): Date {
   const d = new Date(from);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + Math.max(0, Math.round(days)));
-  const dow = d.getDay();
-  if (dow === 6) d.setDate(d.getDate() + 2);
-  else if (dow === 0) d.setDate(d.getDate() + 1);
+  d.setUTCDate(d.getUTCDate() + Math.max(0, Math.round(days)));
+  const dow = d.getUTCDay();
+  if (dow === 6) d.setUTCDate(d.getUTCDate() + 2);
+  else if (dow === 0) d.setUTCDate(d.getUTCDate() + 1);
   return d;
 }
 

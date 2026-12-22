@@ -6,14 +6,13 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
-import { moveToTrash } from "@/lib/trash";
+import { isNotary, moveToTrash } from "@/lib/trash";
 import { requireUser } from "@/lib/session";
 import { VALID_TRANSITIONS } from "@/lib/jobStatus";
 import { createNotification } from "@/lib/notifications";
 import { createClientNotification } from "@/lib/clientNotifications";
 import { portalStatusLabel } from "@/lib/portalLabels";
 import { autoSetJobStatus, notifyJobPeople, onChecklistChanged } from "@/lib/jobAutomation";
-import { userHasPermission } from "@/lib/permissions";
 import { formatDate, formatDateJakarta, fromDateInput } from "@/lib/format";
 import { SERVICE_CATALOG } from "@/lib/serviceCatalog";
 import { issueCovernote } from "@/lib/covernote";
@@ -23,9 +22,12 @@ import type { JobPriority, JobStatus } from "@prisma/client";
 /** Status yang hanya boleh diputuskan Notaris (pemberi perintah). */
 const NOTARY_ONLY_STATUSES: JobStatus[] = ["READY_FOR_SIGNING", "COMPLETED", "CANCELLED"];
 
-/** "Notaris" = pemegang izin create_jobs (pemberi perintah kerja). */
+/**
+ * Keputusan Notaris (setujui, selesaikan, batalkan, revisi, covernote) dicek dari PERAN,
+ * bukan izin create_jobs: staf juga boleh membuat pekerjaan.
+ */
 async function isNotaryLevel(userId: string) {
-  return userHasPermission(userId, PERMISSIONS.CREATE_JOBS);
+  return isNotary(userId);
 }
 
 /** Kembali ke halaman job dengan pesan (ditampilkan sebagai banner). */

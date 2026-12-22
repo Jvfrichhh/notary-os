@@ -10,6 +10,7 @@ import { cleanupIncomingUploads } from "@/lib/upload/directUpload";
  * Pengecekan harian (dipanggil cron Vercel ~06.00 WIB):
  *  1. tugas bertenggat (termasuk kewajiban hukum setelah akta) yang jatuh
  *     tempo <= 3 hari atau terlambat -> pengingat ke penanggung jawab & Notaris;
+ *  1b. target selesai pekerjaan -> pengingat ke PIC & Notaris;
  *  2. laporan bulanan MPD / Daftar Pusat Wasiat bulan lalu yang belum
  *     ditandai terkirim -> pengingat ke Notaris menjelang tenggat;
  *  3. backup database otomatis bila backup terakhir sudah >= 7 hari.
@@ -53,6 +54,20 @@ export async function runDailyChecks() {
     const msg = `${late ? "TERLAMBAT" : "Segera jatuh tempo"}: ${t.title} (${t.job.jobNumber}, tenggat ${formatDate(t.dueDate)}).`;
     const to = new Set<string>([...(t.assignedTo ? [t.assignedTo] : t.job.picId ? [t.job.picId] : []), ...notaryIds]);
     for (const u of Array.from(to)) if (await notifyOnce(u, msg, late ? "overdue" : "deadline", t.job.id)) reminders++;
+  }
+
+  // 1b. Target selesai pekerjaan: H-3, H-1, hari H, lalu seminggu sekali selama terlambat
+  //     (tidak tiap hari, supaya notifikasi tidak menumpuk).
+  const jobs = await prisma.job.findMany({
+    where: { recordStatus: "ACTIVE", status: { notIn: ["COMPLETED", "CANCELLED"] }, deadline: { not: null, lte: soon } },
+    select: { id: true, jobNumber: true, deadline: true, picId: true, client: { select: { fullName: true } } }
+  });
+  for (const j of jobs) {
+    const diff = Math.floor((j.deadline!.getTime() - today.getTime()) / 86400000);
+    if (!(diff === 3 || diff === 1 || diff === 0 || (diff < 0 && (-diff - 1) % 7 === 0))) continue;
+    const msg = `${diff < 0 ? "TERLAMBAT" : diff === 0 ? "Jatuh tempo hari ini" : "Segera jatuh tempo"}: pekerjaan ${j.jobNumber} ${j.client.fullName} (target ${formatDate(j.deadline)}).`;
+    const to = new Set<string>([...(j.picId ? [j.picId] : []), ...notaryIds]);
+    for (const u of Array.from(to)) if (await notifyOnce(u, msg, diff < 0 ? "overdue" : "deadline", j.id)) reminders++;
   }
 
   // 2. Laporan bulanan bulan lalu

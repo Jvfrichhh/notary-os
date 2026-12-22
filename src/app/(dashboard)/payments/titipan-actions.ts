@@ -37,7 +37,7 @@ export async function addTitipan(paymentId: string, _prev: TitipanState, formDat
       direction,
       kind,
       amount,
-      date: new Date(`${date}T00:00:00+07:00`),
+      date: new Date(`${date}T00:00:00.000Z`),
       reference: String(formData.get("reference") ?? "").trim() || null,
       notes: String(formData.get("notes") ?? "").trim() || null,
       createdById: user.id

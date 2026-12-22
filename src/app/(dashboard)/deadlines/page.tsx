@@ -69,7 +69,7 @@ export default async function DeadlinesPage() {
             return (
               <div key={group.tone}>
                 <h2 className="mb-2 text-base font-bold text-foreground">
-                  {group.title} <span className="font-normal text-muted-foreground">({items.length})</span>
+                  {tp(group.title)} <span className="font-normal text-muted-foreground">({items.length})</span>
                 </h2>
                 <Card className="!p-0">
                   <div className="divide-y divide-border">

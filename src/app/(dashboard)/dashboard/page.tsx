@@ -1,4 +1,5 @@
 import { getT } from "@/lib/i18n/server";
+import { isNotary } from "@/lib/trash";
 import { type Locale, type Translator } from "@/lib/i18n";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
@@ -150,6 +151,7 @@ export default async function DashboardPage(props: Async<PageProps>) {
   const permissions = await getUserPermissions(user.id);
   const canViewJobs = permissions.has(PERMISSIONS.VIEW_JOBS);
   const canCreateJobs = permissions.has(PERMISSIONS.CREATE_JOBS);
+  const notary = await isNotary(user.id);
   const complianceAlerts = permissions.has(PERMISSIONS.EDIT_REPERTORIUM) ? await getComplianceAlerts() : [];
   const accessDenied = searchParams.denied === "1";
 
@@ -173,7 +175,7 @@ export default async function DashboardPage(props: Async<PageProps>) {
           { label: t("dashboard.overdue"), value: jobStats.overdue, hint: t("dashboard.overdueHint"), dot: "bg-[#F04438]", href: "/deadlines" },
           { label: t("dashboard.completed"), value: jobStats.completed, hint: t("dashboard.completedHint"), dot: "bg-[#12B76A]", href: "/jobs?status=COMPLETED" },
           // Notaris: antrean persetujuan; staf: pekerjaan yang menjadi tanggungannya.
-          canCreateJobs
+          notary
             ? { label: t("dashboard.waitingReview"), value: jobStats.waitingReview, hint: t("dashboard.waitingReviewHint"), dot: "bg-[#7A5AF8]", href: "/jobs?status=REVIEW" }
             : { label: t("dashboard.myJobs"), value: jobStats.myOpen, hint: t("dashboard.myJobsHint"), dot: "bg-[#7A5AF8]", href: "/jobs?mine=1" }
         ]

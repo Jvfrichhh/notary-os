@@ -590,13 +590,13 @@ export async function recordOldDeeds(entries: OldDeedEntry[], markCompleted: boo
     const jenis = String(e.jenis ?? "").trim() || job.serviceType?.name || "Akta";
     try {
       const deed = await prisma.deed.create({
-        data: { deedNumber, deedDate: new Date(`${tanggal}T00:00:00+07:00`), deedType: jenis, clientId: job.clientId, jobId: job.id, status: "DONE" }
+        data: { deedNumber, deedDate: new Date(`${tanggal}T00:00:00.000Z`), deedType: jenis, clientId: job.clientId, jobId: job.id, status: "DONE" }
       });
       await writeAuditLog({ userId: user.id, action: "deed_created", entityType: "Deed", entityId: deed.id, newValue: { deedNumber, deedType: jenis, via: "Input akta lama" } });
       if (markCompleted) {
         const before = await prisma.job.findUnique({ where: { id: job.id }, select: { status: true } });
         if (before && before.status !== "COMPLETED" && before.status !== "CANCELLED") {
-          await prisma.job.update({ where: { id: job.id }, data: { status: "COMPLETED", completionDate: new Date(`${tanggal}T00:00:00+07:00`) } });
+          await prisma.job.update({ where: { id: job.id }, data: { status: "COMPLETED", completionDate: new Date(`${tanggal}T00:00:00.000Z`) } });
           await writeAuditLog({ userId: user.id, action: "job_bulk_cleanup", entityType: "Job", entityId: job.id, previousValue: { status: before.status }, newValue: { status: "COMPLETED", via: "Input akta lama" } });
         }
       }

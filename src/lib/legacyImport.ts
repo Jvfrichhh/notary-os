@@ -26,15 +26,20 @@ const val = (r: Row, k: string) => String(r[k] ?? "").trim();
 /** Tanggal dari isian: 2024-03-05, 05-03-2024, 5/3/2024, 05.03.2024 -> YYYY-MM-DD. */
 export function parseTanggal(v: string): string | null {
   const s = v.trim();
-  if (ymd.test(s)) return s;
+  if (ymd.test(s)) return tanggalNyata(s);
   const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(s);
   if (!m) return null;
   const d = m[1]!.padStart(2, "0");
   const mo = m[2]!.padStart(2, "0");
-  if (Number(mo) < 1 || Number(mo) > 12 || Number(d) < 1 || Number(d) > 31) return null;
-  return `${m[3]}-${mo}-${d}`;
+  return tanggalNyata(`${m[3]}-${mo}-${d}`);
 }
-const dateOf = (s: string) => new Date(`${s}T00:00:00+07:00`);
+/** Tolak tanggal yang tidak ada di kalender (31-02, 31-04, bulan 13). */
+function tanggalNyata(s: string): string | null {
+  const d = new Date(`${s}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : null;
+}
+/** Kolom tanggal-saja disimpan UTC-midnight (lihat lib/format.ts); +07:00 membuatnya mundur sehari. */
+const dateOf = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
 // ---------------------------------------------------------------------------
 // Klien: cocokkan atau buat baru.
@@ -265,6 +270,8 @@ export async function undoImport(batchId: string) {
   let removed = 0;
   let kept = 0;
   const storage = getFileStorage();
+  /** Nomor urut repertorium tertinggi yang terhapus, per tahun. */
+  const removedSeq = new Map<number, number>();
   for (const it of items) {
     try {
       switch (it.type) {
@@ -279,9 +286,11 @@ export async function undoImport(batchId: string) {
           await storage.delete(d.storageKey).catch(() => undefined);
           break;
         }
-        case "repertorium":
-          await prisma.repertorium.delete({ where: { id: it.id } });
+        case "repertorium": {
+          const r = await prisma.repertorium.delete({ where: { id: it.id } });
+          removedSeq.set(r.year, Math.max(removedSeq.get(r.year) ?? 0, r.sequenceNumber));
           break;
+        }
         case "deed":
           await prisma.deed.delete({ where: { id: it.id } });
           break;
@@ -306,6 +315,13 @@ export async function undoImport(batchId: string) {
       // Sudah dipakai data lain (mis. klien yang kini punya pekerjaan) atau sudah terhapus: biarkan.
       kept++;
     }
+  }
+  // Penghitung yang dinaikkan impor ini dikembalikan ke nomor tertinggi yang tersisa, supaya nomor
+  // berikutnya tidak meloncat. Bila sudah ada akta lebih baru (penghitung lebih tinggi), dibiarkan.
+  for (const [year, seq] of Array.from(removedSeq)) {
+    await prisma.$executeRaw`
+      UPDATE repertorium_counters SET value = COALESCE((SELECT MAX("sequenceNumber") FROM repertorium WHERE year = ${year}), 0)
+      WHERE year = ${year} AND value = ${seq}`;
   }
   await prisma.legacyImport.update({ where: { id: batchId }, data: { undoneAt: new Date() } });
   return { removed, kept };

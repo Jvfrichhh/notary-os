@@ -48,6 +48,7 @@ import { suggestCovernoteItems } from "@/lib/covernote";
 import { stagesFor } from "@/lib/ppatStages";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { isNotary as isNotaryRole } from "@/lib/trash";
 
 export const dynamic = "force-dynamic";
 
@@ -69,8 +70,8 @@ export default async function JobDetailPage(props: Async<{
   const canEditArchive = await userHasPermission(user.id, PERMISSIONS.EDIT_MINUTA);
   const canEditClients = await userHasPermission(user.id, PERMISSIONS.EDIT_CLIENTS);
   const canEditFinance = await userHasPermission(user.id, PERMISSIONS.EDIT_FINANCE);
-  // "Notaris" = pemberi perintah kerja (create_jobs): ubah job, setujui, selesaikan, batalkan.
-  const isNotary = await userHasPermission(user.id, PERMISSIONS.CREATE_JOBS);
+  // Khusus peran Notaris: ubah job, setujui, selesaikan, batalkan (staf juga punya create_jobs).
+  const isNotary = await isNotaryRole(user.id);
   const aiEnabled = isAiEnabled();
 
   const job = await prisma.job.findUnique({

@@ -18,6 +18,7 @@ import { stagesFor } from "@/lib/ppatStages";
 import { formatDateTime } from "@/lib/format";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { isNotary as isNotaryRole } from "@/lib/trash";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function DeedDraftPage(props: Async<{
 } = await unwrapProps(props);
   const user = await requirePermission(PERMISSIONS.VIEW_JOBS);
   const canEditJobs = await userHasPermission(user.id, PERMISSIONS.EDIT_JOBS);
-  const isNotary = await userHasPermission(user.id, PERMISSIONS.CREATE_JOBS);
+  const isNotary = await isNotaryRole(user.id);
   const canFinalize =
     (await userHasPermission(user.id, PERMISSIONS.EDIT_MINUTA)) && (await userHasPermission(user.id, PERMISSIONS.EDIT_REPERTORIUM));
 

@@ -1139,4 +1139,8 @@ export const PHRASES_EN: Record<string, string> = {
   "dokumen; yang tampil hanya yang terbaru. Pakai kolom pencarian untuk menemukan dokumen lama.": "documents; only the most recent are shown. Use search to find older ones.",
   "Lupa password? Minta Notaris meresetnya di Admin → Pengguna.": "Forgot your password? Ask the Notary to reset it in Admin → Users.",
   "Akun Anda belum punya izin membuat pekerjaan. Minta Notaris mengaturnya di Admin → Peran.": "Your account can't create jobs yet. Ask the Notary to grant it in Admin → Roles.",
+  "Terlambat": "Overdue",
+  "Hari Ini": "Today",
+  "Segera (≤ 3 hari)": "Soon (≤ 3 days)",
+  "Mendatang": "Upcoming",
 };

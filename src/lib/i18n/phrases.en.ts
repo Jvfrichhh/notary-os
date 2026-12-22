@@ -1201,4 +1201,5 @@ export const PHRASES_EN: Record<string, string> = {
   "Titipan diterima dicatat.": "Deposit received recorded.",
   "Setoran / pengembalian dicatat.": "Remittance / refund recorded.",
   ". Pekerjaan selesai setelah tahap terakhir di BPN": ". The job is completed after the last BPN stage",
+  "Koneksi terputus. Baris yang belum tersimpan masih di tabel; klik Simpan lagi.": "Connection lost. Unsaved rows are still in the table; click Save again.",
 };

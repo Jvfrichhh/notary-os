@@ -62,9 +62,16 @@ export function ImportGrid({ kind, cols, hint }: { kind: string; cols: Col[]; hi
     const idx = filledIdx;
     if (!idx.length) return setMsg({ error: tp("Tabel masih kosong.") });
     start(async () => {
-      const r = await importRows(kind, idx.map((i) => rows[i]!), simpan);
-      if (r.error) return setMsg({ error: r.error });
-      const results = r.results ?? [];
+      // Tabel panjang dikirim per 300 baris; bila terputus di tengah, sisanya tetap di tabel.
+      const results: NonNullable<Res>[] = [];
+      let gagal = "";
+      for (let k = 0; k < idx.length && !gagal; k += 300) {
+        const r = await importRows(kind, idx.slice(k, k + 300).map((i) => rows[i]!), simpan).catch(() => null);
+        if (!r) gagal = tp("Koneksi terputus. Baris yang belum tersimpan masih di tabel; klik Simpan lagi.");
+        else if (r.error) gagal = r.error;
+        else results.push(...(r.results ?? []));
+      }
+      if (gagal && !results.length) return setMsg({ error: gagal });
       const full: Res[] = [];
       idx.forEach((rowIdx, k) => (full[rowIdx] = results[k]));
       const ok = results.filter((x) => x.status === "ok").length;
@@ -77,11 +84,11 @@ export function ImportGrid({ kind, cols, hint }: { kind: string; cols: Col[]; hi
         const padded = [...kept, ...Array.from({ length: Math.max(0, 15 - kept.length) }, () => ({ row: blank(cols), r: undefined as Res }))];
         setRows(padded.map((x) => x.row));
         setRes(padded.map((x) => x.r));
-        setMsg({ ok: `${ok} ${tp("tersimpan")}${skip ? `, ${skip} ${tp("sudah ada (dilewati)")}` : ""}${bad ? `, ${bad} ${tp("perlu diperbaiki")}` : ""}.` });
+        setMsg({ ok: `${ok} ${tp("tersimpan")}${skip ? `, ${skip} ${tp("sudah ada (dilewati)")}` : ""}${bad ? `, ${bad} ${tp("perlu diperbaiki")}` : ""}.`, error: gagal || undefined });
         router.refresh();
       } else {
         setRes(full);
-        setMsg(bad ? { error: `${bad} ${tp("baris perlu diperbaiki")}; ${ok} ${tp("siap disimpan")}${skip ? `, ${skip} ${tp("sudah ada")}` : ""}.` } : { ok: `${ok} ${tp("baris siap disimpan")}${skip ? `, ${skip} ${tp("sudah ada (akan dilewati)")}` : ""}.` });
+        setMsg(gagal ? { error: gagal } : bad ? { error: `${bad} ${tp("baris perlu diperbaiki")}; ${ok} ${tp("siap disimpan")}${skip ? `, ${skip} ${tp("sudah ada")}` : ""}.` } : { ok: `${ok} ${tp("baris siap disimpan")}${skip ? `, ${skip} ${tp("sudah ada (akan dilewati)")}` : ""}.` });
       }
     });
   }

@@ -111,14 +111,14 @@ export async function savePhones(entries: { id: string; phone: string }[]): Prom
     .filter((e) => e.phone);
   const bad = clean.find((e) => !/^[+()\d][\d\s\-().]{6,20}$/.test(e.phone));
   if (bad) return { error: `Nomor "${bad.phone}" tidak valid.` };
-  for (const e of clean) {
-    await prisma.client.update({ where: { id: e.id }, data: { phone: e.phone } });
-  }
+  // updateMany: klien yang sudah terhapus dilewati, bukan menggagalkan sisanya.
+  let saved = 0;
+  for (const e of clean) saved += (await prisma.client.updateMany({ where: { id: e.id }, data: { phone: e.phone } })).count;
   if (clean.length)
     await prisma.auditLog.createMany({
       data: clean.map((e) => ({ userId: user.id, action: "client_phone_cleanup", entityType: "Client", entityId: e.id, newValue: { phone: "diperbarui" } as never }))
     });
   revalidatePath("/cleanup");
   revalidatePath("/clients");
-  return { ok: `${clean.length} nomor HP tersimpan.` };
+  return { ok: `${saved} nomor HP tersimpan.` };
 }

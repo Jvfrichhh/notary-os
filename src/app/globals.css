@@ -1311,7 +1311,7 @@ html .popup-body .page-enter > div > .surface > .lg-layer { display: none; }
   html dialog.popup.is-closing > .popup-panel { animation-name: fade-in; animation-duration: 1ms; }
 }
 /* Baris daftar yang bisa diklik di mana saja (RowLinks). */
-main tbody tr:has(a[href^="/"]:not([href^="/api/"])) { cursor: pointer; }
+main tbody tr:has(a[href^="/"]:not([href^="/api/"])):not(:has(input:not([type="hidden"]), select, textarea)) { cursor: pointer; }
 
 /* ================================================================== */
 /* INTERAKSI KURSOR: ikon & tombol menanggapi saat disorot.            */
@@ -1367,8 +1367,8 @@ button:not(:disabled), summary, label:has(> input[type="checkbox"], > input[type
   /* Tombol bulat di bilah atas (lonceng) & profil. */
   .topbar-panel :is(button, a):not(:disabled):not(:active):hover { box-shadow: 0 0 0 1px rgb(var(--primary) / 0.35), 0 0 0 5px rgb(var(--primary) / 0.1); }
   /* Baris daftar: garis hijau di kiri baris yang disorot. */
-  main tbody tr:has(a[href^="/"]) > :first-child { box-shadow: inset 0 0 0 0 rgb(var(--primary)); transition: box-shadow 200ms ease-out; }
-  main tbody tr:has(a[href^="/"]):hover > :first-child { box-shadow: inset 3px 0 0 0 rgb(var(--primary)); }
-  main tbody tr:has(a[href^="/"]) { transition: background-color 180ms ease-out; }
-  main tbody tr:has(a[href^="/"]):hover { background-color: rgb(var(--primary) / 0.07); }
+  main tbody tr:has(a[href^="/"]):not(:has(input:not([type="hidden"]), select, textarea)) > :first-child { box-shadow: inset 0 0 0 0 rgb(var(--primary)); transition: box-shadow 200ms ease-out; }
+  main tbody tr:has(a[href^="/"]):not(:has(input:not([type="hidden"]), select, textarea)):hover > :first-child { box-shadow: inset 3px 0 0 0 rgb(var(--primary)); }
+  main tbody tr:has(a[href^="/"]):not(:has(input:not([type="hidden"]), select, textarea)) { transition: background-color 180ms ease-out; }
+  main tbody tr:has(a[href^="/"]):not(:has(input:not([type="hidden"]), select, textarea)):hover { background-color: rgb(var(--primary) / 0.07); }
 }

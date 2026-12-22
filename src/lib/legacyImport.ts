@@ -154,7 +154,9 @@ async function handleAkta(r: Row, ctx: Ctx): Promise<RowResult> {
   if (urut && ctx.seen.has(`r:${year}:${urut}`)) return { status: "error", message: `No. urut ${urut}/${year} dua kali di tabel ini.` };
   ctx.seen.add(`d:${deedNumber}`);
   if (urut) ctx.seen.add(`r:${year}:${urut}`);
-  if (await prisma.deed.findUnique({ where: { deedNumber }, select: { id: true } })) return { status: "skip", message: `Akta ${deedNumber} sudah ada, dilewati.` };
+  const ada = await prisma.deed.findUnique({ where: { deedNumber }, select: { recordStatus: true } });
+  if (ada?.recordStatus === "TRASHED") return { status: "error", message: `Akta ${deedNumber} ada di Sampah. Pulihkan atau hapus permanen dulu.` };
+  if (ada) return { status: "skip", message: `Akta ${deedNumber} sudah ada, dilewati.` };
   if (urut && (await prisma.repertorium.findUnique({ where: { year_sequenceNumber: { year, sequenceNumber: urut } }, select: { id: true } })))
     return { status: "error", message: `No. urut repertorium ${urut}/${year} sudah dipakai akta lain.` };
   const cl = await resolveClient(ctx, nama);
@@ -343,7 +345,8 @@ export async function importWordDeed(file: { name: string; buffer: Buffer }, met
   if (!tanggal) return { status: "error", message: "Tanggal akta tidak terbaca." };
   const deedNumber = canonicalDeedNumber(meta.nomor, tanggal);
   if (!deedNumber) return { status: "error", message: "Nomor akta harus angka." };
-  let deed = await prisma.deed.findUnique({ where: { deedNumber }, select: { id: true, clientId: true, jobId: true } });
+  let deed = await prisma.deed.findUnique({ where: { deedNumber }, select: { id: true, clientId: true, jobId: true, recordStatus: true } });
+  if (deed?.recordStatus === "TRASHED") return { status: "error", message: `Akta ${deedNumber} ada di Sampah. Pulihkan atau hapus permanen dulu.` };
   let note = "dilampirkan ke akta yang sudah ada";
   if (!deed) {
     if (!meta.jenis.trim() || !meta.penghadap.trim()) return { status: "error", message: "Jenis akta dan nama penghadap wajib diisi." };
@@ -351,8 +354,13 @@ export async function importWordDeed(file: { name: string; buffer: Buffer }, met
     const cl = await resolveClient(ctx, meta.penghadap.trim());
     const d = await prisma.deed.create({ data: { deedNumber, deedDate: dateOf(tanggal), deedType: meta.jenis.trim(), clientId: cl.id!, status: "DONE" } });
     created.push({ type: "deed", id: d.id });
-    deed = { id: d.id, clientId: d.clientId, jobId: null };
+    deed = { id: d.id, clientId: d.clientId, jobId: null, recordStatus: d.recordStatus };
     note = `akta baru, ${cl.note}`;
+  } else {
+    // File yang sama (nama & ukuran) sudah terlampir sebagai lembar yang sama: jangan digandakan.
+    const same = { deedId: deed.id, document: { fileName: file.name, fileSize: file.buffer.length } };
+    const ada = meta.variant === "minuta" ? await prisma.minuta.findFirst({ where: same, select: { id: true } }) : await prisma.salinan.findFirst({ where: same, select: { id: true } });
+    if (ada) return { status: "skip", message: `File ini sudah terlampir di akta ${deedNumber}, dilewati.` };
   }
   const { storageKey } = await getFileStorage().upload({
     buffer: file.buffer,

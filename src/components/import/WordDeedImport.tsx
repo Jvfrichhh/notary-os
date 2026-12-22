@@ -83,7 +83,7 @@ function guess(text: string, fileName: string): Omit<Item, "file"> {
     .join(" ")
     .replace(/^akta\s+/i, (m) => m)
     .slice(0, 160);
-  const jenis = judul ? judul.charAt(0) + judul.slice(1).toLowerCase().replace(/\b(pt|cv)\b/g, (m) => m.toUpperCase()) : "";
+  const jenis = judul ? judul.charAt(0) + judul.slice(1).toLowerCase().replace(/\b(pt|cv)\b\.?.*$/, (m) => m.replace(/\b[a-z]/g, (h) => h.toUpperCase()).replace(/^(Pt|Cv)/, (h) => h.toUpperCase())) : "";
   let tanggal = "";
   const angka = /\((\d{2})-(\d{2})-(\d{4})\)/.exec(text);
   if (angka) tanggal = `${angka[3]}-${angka[2]}-${angka[1]}`;
@@ -131,7 +131,7 @@ export function WordDeedImport() {
     let b = batchId;
     for (let i = 0; i < items.length; i++) {
       const it = items[i]!;
-      if (it.status === "ok" || (it.status === "error" && !it.nomor)) continue;
+      if (it.status === "ok" || it.status === "skip" || (it.status === "error" && !it.nomor)) continue;
       setItems((x) => x.map((y, j) => (j === i ? { ...y, status: "busy", message: tp("Mengunggah...") } : y)));
       const fd = new FormData();
       fd.append("file", it.file);
@@ -151,7 +151,7 @@ export function WordDeedImport() {
   }
 
   const field = "h-9 w-full rounded border border-input bg-background px-2 text-sm";
-  const ready = items.filter((i) => i.status !== "ok").length;
+  const ready = items.filter((i) => i.status !== "ok" && i.status !== "skip").length;
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
@@ -171,7 +171,7 @@ export function WordDeedImport() {
             <button type="button" onClick={saveAll} disabled={busy || !ready} className="h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">
               {busy ? tp("Menyimpan...") : tp("Simpan semua")}
             </button>
-            <button type="button" onClick={() => setItems((x) => x.filter((i) => i.status !== "ok"))} disabled={busy} className="h-10 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted">
+            <button type="button" onClick={() => setItems((x) => x.filter((i) => i.status !== "ok" && i.status !== "skip"))} disabled={busy} className="h-10 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted">
               {tp("Bersihkan yang sudah tersimpan")}
             </button>
           </div>

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { SIDEBAR_COOKIE } from "@/lib/theme";
+import { SIDE_SETTLED } from "@/components/skin/LiquidSurfaces";
 import { OPEN_SEARCH_EVENT } from "./TopBarSearch";
 import { useT } from "@/components/i18n/LocaleProvider";
 import type { NavIconKey, NavSectionConfig } from "@/lib/navigation";
@@ -27,6 +29,7 @@ import {
   ScrollText,
   Bell,
   Menu,
+  ChevronLeft,
   Search,
   X,
   CalendarCheck,
@@ -90,13 +93,15 @@ interface SidebarProps {
    * mengambil keputusan hak akses sendiri -- hanya merender.
    */
   sections: NavSectionConfig[];
+  /** Pilihan terakhir pengguna (cookie): sidebar layar lebar hanya ikon. */
+  defaultMini?: boolean;
 }
 
 /**
- * Layar lebar: sidebar tetap di kiri. Layar kecil (HP/tablet): tombol menu di
+ * Layar lebar: sidebar tetap di kiri, bisa dikecilkan menjadi ikon saja (tombol panah / Ctrl+B). Layar kecil (HP/tablet): tombol menu di
  * kiri atas membuka laci menu; laci tertutup otomatis saat berpindah halaman.
  */
-export function Sidebar({ sections }: SidebarProps) {
+export function Sidebar({ sections, defaultMini = false }: SidebarProps) {
   const pathname = usePathname();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -205,9 +210,7 @@ export function Sidebar({ sections }: SidebarProps) {
 
   return (
     <>
-      <div className="hidden h-full lg:flex">
-        <SidebarPanel sections={sections} pathname={pathname} />
-      </div>
+      <DesktopSidebar sections={sections} pathname={pathname} defaultMini={defaultMini} />
       {/* Dok HP gaya iOS: tab bar kapsul (lensa aktif meluncur antar tab) + tombol menu bulat terpisah */}
       {/* Dok HP gaya iOS: satu kapsul kaca — 4 tujuan utama + Cari; lensa aktif meluncur antar tab */}
       <div className="mobile-dock-wrap">
@@ -257,15 +260,113 @@ function navLabel(t: ReturnType<typeof useT>, item: { href: string; label: strin
   return v === `nav.${item.href}` ? item.label : v;
 }
 
+/**
+ * Sidebar layar lebar. Saat dikecilkan hanya lebar pembungkusnya yang beranimasi: ikon tidak
+ * berpindah tempat, tulisan memudar, dan nama menu tampil di samping saat ikon disorot.
+ */
+function DesktopSidebar({ sections, pathname, defaultMini }: { sections: NavSectionConfig[]; pathname: string | null; defaultMini: boolean }) {
+  const t = useT();
+  const [mini, setMini] = useState(defaultMini);
+  const [tip, setTip] = useState<{ label: string; top: number; show: boolean }>({ label: "", top: 0, show: false });
+  const wrap = useRef<HTMLDivElement>(null);
+
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toggle = useCallback(() => {
+    const root = document.documentElement;
+    root.classList.add("side-moving");
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      root.classList.remove("side-moving");
+      window.dispatchEvent(new Event(SIDE_SETTLED));
+    }, 460);
+    setTip((x) => ({ ...x, show: false }));
+    setMini((m) => {
+      document.cookie = `${SIDEBAR_COOKIE}=${m ? "full" : "mini"};path=/;max-age=31536000;SameSite=Lax${window.location.protocol === "https:" ? ";Secure" : ""}`;
+      return !m;
+    });
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "b") return;
+      if ((e.target as HTMLElement | null)?.isContentEditable || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      toggle();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggle]);
+
+  const showTip = (target: EventTarget) => {
+    const item = mini && (target as HTMLElement).closest?.<HTMLElement>("[data-tip]");
+    if (!item || !wrap.current) return setTip((x) => (x.show ? { ...x, show: false } : x));
+    const r = item.getBoundingClientRect();
+    setTip({ label: item.dataset.tip ?? "", top: r.top - wrap.current.getBoundingClientRect().top + r.height / 2, show: true });
+  };
+  const hideTip = () => setTip((x) => (x.show ? { ...x, show: false } : x));
+
+  return (
+    <div
+      ref={wrap}
+      className="app-side"
+      data-mini={mini ? "" : undefined}
+      onPointerOver={(e) => e.pointerType === "mouse" && showTip(e.target)}
+      onPointerLeave={hideTip}
+      onFocus={(e) => (e.target as HTMLElement).matches(":focus-visible") && showTip(e.target)}
+      onBlur={hideTip}
+      onScrollCapture={hideTip}
+    >
+      <SidebarPanel sections={sections} pathname={pathname} />
+      <button type="button" onClick={toggle} aria-expanded={!mini} aria-label={mini ? t("nav.expand") : t("nav.collapse")} title={`${mini ? t("nav.expand") : t("nav.collapse")} (Ctrl+B)`} className="side-toggle">
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+      <span aria-hidden="true" className="side-tip" data-show={tip.show ? "" : undefined} style={{ top: tip.top }}>
+        {tip.label}
+      </span>
+    </div>
+  );
+}
+
 function SidebarPanel({ sections, pathname, onClose }: { sections: NavSectionConfig[]; pathname: string | null; onClose?: () => void }) {
   const tp = usePhrase();
   const t = useT();
+  // Menu yang baru diklik langsung dianggap aktif, tanpa menunggu halamannya selesai disiapkan server.
+  const [pending, setPending] = useState<string | null>(null);
+  useEffect(() => setPending(null), [pathname]);
+  useEffect(() => {
+    if (!pending) return;
+    const id = setTimeout(() => setPending(null), 10000);
+    return () => clearTimeout(id);
+  }, [pending]);
+  const current = pending ?? pathname;
+
+  // Kotak menu aktif: satu elemen yang meluncur ke menu tujuan (bukan hilang lalu muncul).
+  const list = useRef<HTMLDivElement>(null);
+  const [lens, setLens] = useState<{ top: number; height: number } | null>(null);
+  const [glide, setGlide] = useState(false);
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const measure = () => {
+      const a = box.querySelector<HTMLElement>('[aria-current="page"]');
+      const next = a ? { top: a.getBoundingClientRect().top - box.getBoundingClientRect().top, height: a.offsetHeight } : null;
+      setLens((p) => (p?.top === next?.top && p?.height === next?.height ? p : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [current, sections]);
+  useEffect(() => {
+    // Penempatan pertama tanpa animasi; setelah itu baru meluncur.
+    const id = requestAnimationFrame(() => setGlide(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
   return (
-    <aside className="sidebar-panel surface flex h-full w-64 flex-col rounded-none border-0 border-r border-border shadow-none">
-      <div className="flex h-16 items-center justify-between px-4">
-        <Link href="/dashboard" className="flex items-center gap-2.5">
-          <img src="/brand/nexora-tile.png" alt="" className="h-10 w-10 rounded-md" />
-          <span className="leading-tight">
+    <aside className="sidebar-panel surface flex h-full w-64 shrink-0 flex-col rounded-none border-0 border-r border-border shadow-none">
+      <div className="flex h-16 shrink-0 items-center justify-between overflow-hidden px-4">
+        <Link href="/dashboard" aria-label="Nexora" className="side-brand flex shrink-0 items-center gap-2.5">
+          <img src="/brand/nexora-tile.png" alt="" className="h-10 w-10 shrink-0 rounded-md" />
+          <span className="side-text whitespace-nowrap leading-tight">
             <span className="block text-[15px] font-extrabold tracking-[0.14em] text-foreground">{tp("NEXORA")}</span>
             <span className="block text-xs text-muted-foreground">{t("nav.tagline")}</span>
           </span>
@@ -277,38 +378,45 @@ function SidebarPanel({ sections, pathname, onClose }: { sections: NavSectionCon
         )}
       </div>
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-6 pt-2">
+      <nav className="side-nav flex-1 overflow-y-auto overflow-x-hidden px-3 pb-6 pt-2">
+        <div ref={list} className="relative space-y-5" data-lens={lens ? "" : undefined}>
+          {lens && <span aria-hidden="true" className={cn("nav-lens", glide && "is-gliding")} style={{ transform: `translateY(${lens.top}px)`, height: lens.height }} />}
         {sections.map((section, idx) => (
           <div key={section.title ?? `section-${idx}`}>
             {section.title && (
-              <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                {t(`nav.sections.${section.title}`)}
+              <p className="side-section mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                <span className="side-text block whitespace-nowrap">{t(`nav.sections.${section.title}`)}</span>
               </p>
             )}
             <div className="space-y-0.5">
               {section.items.map((item) => {
-                const isActive = pathname === item.href || pathname?.startsWith(item.href + "/");
+                const isActive = current === item.href || !!current?.startsWith(item.href + "/");
                 const Icon = ICONS[item.icon];
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     aria-current={isActive ? "page" : undefined}
+                    data-tip={navLabel(t, item)}
+                    onClick={(e) => {
+                      if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && pathname !== item.href) setPending(item.href);
+                    }}
                     className={cn(
-                      "nav-item flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                      "nav-item relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
                       isActive
                         ? "bg-primary-soft font-bold text-primary"
                         : "font-medium text-fg-3 hover:bg-muted hover:text-foreground"
                     )}
                   >
                     {Icon && <Icon className="h-[18px] w-[18px] shrink-0" />}
-                    {navLabel(t, item)}
+                    <span className="side-text side-label">{navLabel(t, item)}</span>
                   </Link>
                 );
               })}
             </div>
           </div>
         ))}
+        </div>
       </nav>
     </aside>
   );

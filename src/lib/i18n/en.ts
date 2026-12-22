@@ -37,6 +37,8 @@ export const en: Dict = {
     fullMenu: "Full menu",
     openMenu: "Open menu",
     closeMenu: "Close menu",
+    collapse: "Collapse menu",
+    expand: "Expand menu",
     tagline: "Notary & PPAT Office"
   },
   topbar: {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 /**
@@ -13,6 +13,7 @@ export function NavigationProgress() {
   const search = useSearchParams();
   const [state, setState] = useState<"idle" | "loading" | "done">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const leave = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -27,10 +28,22 @@ export function NavigationProgress() {
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
       if (timer.current) clearTimeout(timer.current);
       setState("loading");
+      // Isi halaman lama meredup saat itu juga (kacanya tetap), supaya klik langsung terasa ditanggapi.
+      // Form tambah/edit terbuka sebagai pop up: halaman di belakangnya tidak ikut meredup.
+      if (!/\/(new|edit)$/.test(url.pathname)) {
+        document.documentElement.classList.add("nav-leaving");
+        if (leave.current) clearTimeout(leave.current);
+        leave.current = setTimeout(() => document.documentElement.classList.remove("nav-leaving"), 10000);
+      }
     }
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, []);
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.remove("nav-leaving");
+    if (leave.current) clearTimeout(leave.current);
+  }, [pathname, search]);
 
   useEffect(() => {
     setState((s) => (s === "loading" ? "done" : s));

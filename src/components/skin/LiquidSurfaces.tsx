@@ -18,6 +18,9 @@ import { createPortal } from "react-dom";
  * elastis (mengikuti kursor) dimatikan.
  */
 
+/** Dikirim Sidebar setelah animasi lebarnya selesai (kelas "side-moving" di <html> sudah dilepas). */
+export const SIDE_SETTLED = "nexora:side-settled";
+
 const FUNCTIONAL = ".sidebar-panel, .topbar-panel, .mobile-dock, .drawer-panel, .glass-pop, .surface-opaque, .portal-top, .glass-bar";
 
 function useLiquidSupport(): boolean {
@@ -168,6 +171,9 @@ function SurfaceGlass({ el, frost, photo }: { el: HTMLElement; frost: number; ph
   // Ukuran & radius sudut panel (ukuran tanpa transformasi, dibulatkan supaya tidak sering dipasang ulang).
   useLayoutEffect(() => {
     const measure = () => {
+      // Sidebar sedang melebar/menyempit: semua panel berubah ukuran di setiap frame. Peta pembiasan
+      // cukup dibuat ulang sekali setelah gerakannya selesai (event SIDE_SETTLED).
+      if (document.documentElement.classList.contains("side-moving")) return;
       const w = Math.round(el.offsetWidth / 2) * 2;
       const h = Math.round(el.offsetHeight / 2) * 2;
       const r = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, h / 2);
@@ -176,7 +182,11 @@ function SurfaceGlass({ el, frost, photo }: { el: HTMLElement; frost: number; ph
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener(SIDE_SETTLED, measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener(SIDE_SETTLED, measure);
+    };
   }, [el]);
 
   const on = visible && ready && !!size && size.w >= 24 && size.h >= 24;

@@ -44,6 +44,8 @@ export const id = {
     fullMenu: "Menu lengkap",
     openMenu: "Buka menu",
     closeMenu: "Tutup menu",
+    collapse: "Kecilkan menu",
+    expand: "Lebarkan menu",
     tagline: "Kantor Notaris & PPAT"
   },
   topbar: {

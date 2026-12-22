@@ -149,7 +149,7 @@ function PortalLoginForm() {
 export default function PortalLoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-8">
-      <GlassBackdrop />
+      <GlassBackdrop preset="nexora" />
       {/* useSearchParams butuh Suspense boundary saat prerender. */}
       <Suspense fallback={null}>
         <PortalLoginForm />

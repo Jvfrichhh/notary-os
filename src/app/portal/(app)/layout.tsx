@@ -24,7 +24,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <div className="min-h-screen bg-canvas">
-      <GlassBackdrop />
+      <GlassBackdrop preset="nexora" />
       <GlassPointer />
       <script dangerouslySetInnerHTML={{ __html: WELCOME_PENDING_SCRIPT }} />
       <WelcomeOverlay name={principal.displayName} subtitle={tp("Portal Klien")} />

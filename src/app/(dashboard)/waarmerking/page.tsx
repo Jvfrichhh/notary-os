@@ -50,7 +50,7 @@ export default async function WaarmerkingPage(props: Async<PageProps>) {
           <p className="text-sm text-muted-foreground">{tp("Pencatatan layanan waarmerking dokumen.")}</p>
         </div>
         {canEdit && (
-          <Link href="/waarmerking/new" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+          <Link href="/waarmerking/new" scroll={false} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
             {tp("+ Catat Waarmerking")}
           </Link>
         )}

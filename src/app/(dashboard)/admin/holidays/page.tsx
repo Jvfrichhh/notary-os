@@ -6,6 +6,8 @@ import { Card } from "@/components/ui/Card";
 import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { formatDate } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { addHoliday, removeHoliday } from "@/app/(dashboard)/admin/holidays/actions";
 
@@ -40,19 +42,21 @@ export default async function HolidaysPage(props: Async<{ searchParams?: { err?:
             {t("records.holidays.invalid")}
           </p>
         )}
-        <form action={addHoliday} className="flex flex-wrap items-end gap-2">
-          <label>
+        <Popup trigger={`+ ${t("records.common.add")}`} title={t("records.common.add")}>
+        <form action={addHoliday} className="space-y-4">
+          <label className="block">
             <span className="mb-1 block text-xs text-muted-foreground">{t("records.common.date")}</span>
-            <input type="date" name="date" required className={field} />
+            <input type="date" name="date" required className={`${field} w-full`} />
           </label>
-          <label className="min-w-0 flex-1">
+          <label className="block">
             <span className="mb-1 block text-xs text-muted-foreground">{t("records.holidays.name")}</span>
             <input name="name" required minLength={2} maxLength={120} placeholder={t("records.holidays.namePlaceholder")} className={`${field} w-full`} />
           </label>
-          <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+          <PopupSubmit>
             {t("records.common.add")}
-          </button>
+          </PopupSubmit>
         </form>
+        </Popup>
       </Card>
 
       <Card className="!p-0">

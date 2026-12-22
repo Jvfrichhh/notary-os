@@ -51,7 +51,7 @@ export default async function PpatRegisterPage(props: Async<{ searchParams: { ye
             </button>
           </form>
           {canEdit && (
-            <Link href="/ppat/new" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+            <Link href="/ppat/new" scroll={false} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
               {tp("+ Daftarkan Akta PPAT")}
             </Link>
           )}

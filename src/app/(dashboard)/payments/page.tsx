@@ -67,7 +67,7 @@ export default async function PaymentsPage(props: Async<PageProps>) {
             {tp("Daftar Tarif")}
           </Link>
           {canEdit && (
-            <Link href="/payments/new" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+            <Link href="/payments/new" scroll={false} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
               {tp("+ Buat Tagihan")}
             </Link>
           )}

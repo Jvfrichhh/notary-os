@@ -36,7 +36,7 @@ export default async function NewPpatPage(props: Async<{ searchParams: { jobId?:
   return (
     <div className="max-w-4xl space-y-6">
       <div>
-        <Link href={job ? `/jobs/${job.id}` : "/ppat"} className="text-xs text-muted-foreground hover:text-foreground">
+        <Link data-page-back href={job ? `/jobs/${job.id}` : "/ppat"} className="text-xs text-muted-foreground hover:text-foreground">
           ← {job ? `${job.jobNumber} · ${job.client.fullName}` : tp("Buku Daftar Akta PPAT")}
         </Link>
         <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{tp("Daftarkan Akta PPAT")}</h1>

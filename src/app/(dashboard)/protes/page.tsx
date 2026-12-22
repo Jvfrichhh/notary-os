@@ -6,6 +6,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { suggestRecordNumber, yearRange } from "@/lib/serviceRecordNumber";
 import { createProtes } from "@/app/(dashboard)/protes/actions";
 
@@ -45,71 +47,13 @@ export default async function ProtesPage(props: Async<{ searchParams?: { q?: str
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{t("records.protes.title")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("records.protes.subtitle")}
-        </p>
-      </div>
-
-      <Card className="!p-0">
-        <form className="border-b border-border p-4">
-          <input type="text" name="q" defaultValue={q} placeholder={t("records.protes.search")} className={`${field} sm:max-w-md`} />
-        </form>
-        {records.length === 0 ? (
-          <div className="p-6">
-            <EmptyState title={q ? t("records.common.noMatch") : t("records.protes.empty")} />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table-stack w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="px-4 py-3 font-medium">{t("records.common.number")}</th>
-                  <th className="px-4 py-3 font-medium">{t("records.common.date")}</th>
-                  <th className="px-4 py-3 font-medium">{t("records.protes.instrument")}</th>
-                  <th className="px-4 py-3 font-medium">{t("records.protes.reason")}</th>
-                  <th className="px-4 py-3 font-medium">{t("records.protes.requester")}</th>
-                  <th className="px-4 py-3 font-medium">{t("records.protes.against")}</th>
-                  <th className="px-4 py-3 font-medium">{t("records.common.amount")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {records.map((r) => (
-                  <tr key={r.id} className="hover:bg-muted/50">
-                    <td data-label={t("records.common.number")} className="px-4 py-3 font-medium text-foreground">{r.number}</td>
-                    <td data-label={t("records.common.date")} className="px-4 py-3 text-muted-foreground">{formatDate(r.date)}</td>
-                    <td data-label={t("records.protes.instrument")} className="px-4 py-3 text-foreground">
-                      {r.instrumentType}
-                      {r.instrumentNumber ? ` ${r.instrumentNumber}` : ""}
-                    </td>
-                    <td data-label={t("records.protes.reason")} className="px-4 py-3 text-muted-foreground">{r.reason}</td>
-                    <td data-label={t("records.protes.requester")} className="px-4 py-3 text-foreground">{r.requesterName}</td>
-                    <td data-label={t("records.protes.against")} className="px-4 py-3 text-foreground">{r.againstName}</td>
-                    <td data-label={t("records.common.amount")} className="px-4 py-3 text-muted-foreground">{r.amount ? formatCurrency(r.amount) : "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      {canEdit && (
-        <Card>
-          <div id="catat" className="scroll-mt-24 space-y-3">
-            <h2 className="text-base font-bold text-foreground">{t("records.protes.formTitle")}</h2>
-            {searchParams?.ok && <p className="text-xs text-status-on-track">{t("records.protes.saved")}</p>}
-            {searchParams?.err === "invalid" && (
-              <p role="alert" className="text-xs text-status-overdue">
-                {t("records.protes.invalid")}
-              </p>
-            )}
-            {searchParams?.err === "nomor" && (
-              <p role="alert" className="text-xs text-status-overdue">
-                {t("records.common.numberTaken")}
-              </p>
-            )}
+      <div id="catat" className="flex scroll-mt-24 flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{t("records.protes.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("records.protes.subtitle")}</p>
+        </div>
+        {canEdit && (
+          <Popup trigger={`+ ${t("records.protes.formTitle")}`} title={t("records.protes.formTitle")} className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
             <form action={createProtes} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label>
                 <span className="mb-1 block text-xs text-muted-foreground">{t("records.protes.fNumber")}</span>
@@ -155,15 +99,74 @@ export default async function ProtesPage(props: Async<{ searchParams?: { q?: str
                 <textarea name="notes" rows={2} maxLength={1000} className={field} />
               </label>
               <div className="sm:col-span-2">
-                <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+                <PopupSubmit>
                   {t("records.protes.submit")}
-                </button>
+                </PopupSubmit>
                 <p className="mt-2 text-xs text-muted-foreground">{t("records.common.immutable")}</p>
               </div>
             </form>
-          </div>
-        </Card>
+          </Popup>
+        )}
+      </div>
+      {canEdit && (searchParams?.ok || searchParams?.err) && (
+        <div className="space-y-1">
+            {searchParams?.ok && <p className="text-xs text-status-on-track">{t("records.protes.saved")}</p>}
+            {searchParams?.err === "invalid" && (
+              <p role="alert" className="text-xs text-status-overdue">
+                {t("records.protes.invalid")}
+              </p>
+            )}
+            {searchParams?.err === "nomor" && (
+              <p role="alert" className="text-xs text-status-overdue">
+                {t("records.common.numberTaken")}
+              </p>
+            )}
+        </div>
       )}
+
+      <Card className="!p-0">
+        <form className="border-b border-border p-4">
+          <input type="text" name="q" defaultValue={q} placeholder={t("records.protes.search")} className={`${field} sm:max-w-md`} />
+        </form>
+        {records.length === 0 ? (
+          <div className="p-6">
+            <EmptyState title={q ? t("records.common.noMatch") : t("records.protes.empty")} />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table-stack w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-3 font-medium">{t("records.common.number")}</th>
+                  <th className="px-4 py-3 font-medium">{t("records.common.date")}</th>
+                  <th className="px-4 py-3 font-medium">{t("records.protes.instrument")}</th>
+                  <th className="px-4 py-3 font-medium">{t("records.protes.reason")}</th>
+                  <th className="px-4 py-3 font-medium">{t("records.protes.requester")}</th>
+                  <th className="px-4 py-3 font-medium">{t("records.protes.against")}</th>
+                  <th className="px-4 py-3 font-medium">{t("records.common.amount")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {records.map((r) => (
+                  <tr key={r.id} className="hover:bg-muted/50">
+                    <td data-label={t("records.common.number")} className="px-4 py-3 font-medium text-foreground">{r.number}</td>
+                    <td data-label={t("records.common.date")} className="px-4 py-3 text-muted-foreground">{formatDate(r.date)}</td>
+                    <td data-label={t("records.protes.instrument")} className="px-4 py-3 text-foreground">
+                      {r.instrumentType}
+                      {r.instrumentNumber ? ` ${r.instrumentNumber}` : ""}
+                    </td>
+                    <td data-label={t("records.protes.reason")} className="px-4 py-3 text-muted-foreground">{r.reason}</td>
+                    <td data-label={t("records.protes.requester")} className="px-4 py-3 text-foreground">{r.requesterName}</td>
+                    <td data-label={t("records.protes.against")} className="px-4 py-3 text-foreground">{r.againstName}</td>
+                    <td data-label={t("records.common.amount")} className="px-4 py-3 text-muted-foreground">{r.amount ? formatCurrency(r.amount) : "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
     </div>
   );
 }

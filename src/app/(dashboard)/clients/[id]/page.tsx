@@ -18,6 +18,8 @@ import { ClientPortalAccess } from "@/components/clients/ClientPortalAccess";
 import { serviceOptionsForNewJob } from "@/lib/jobDefaults";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 
 function InfoRow({ label, value }: { label: string; value?: string | null }) {
   return (
@@ -273,9 +275,9 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
                   ))}
                 </ul>
               )}
-              <details className="mt-2 text-sm">
-                <summary className="cursor-pointer font-medium text-foreground">{tp("Catat pelaporan")}</summary>
-                <form action={recordPpatkReport.bind(null, client.id)} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="mt-3">
+                <Popup trigger={tp("+ Catat pelaporan")} title={tp("Catat pelaporan")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                <form action={recordPpatkReport.bind(null, client.id)} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <label>
                     <span className="mb-1 block text-xs text-muted-foreground">{tp("Jenis")}</span>
                     <select name="kind" defaultValue="LTKM" className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground">
@@ -296,12 +298,13 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
                     <textarea name="notes" required minLength={5} maxLength={1000} rows={2} className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
                   </label>
                   <div className="sm:col-span-3">
-                    <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                    <PopupSubmit>
                       {tp("Simpan catatan")}
-                    </button>
+                    </PopupSubmit>
                   </div>
                 </form>
-              </details>
+                              </Popup>
+              </div>
             </div>
           )}
         </div>
@@ -331,17 +334,16 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
         </div>
       </Card>
 
-      <div className={showNewJob ? "grid grid-cols-1 gap-4 lg:grid-cols-2" : "grid grid-cols-1 gap-4"}>
-        {showNewJob && (
-          <Card>
-            <h2 className="mb-1 text-base font-bold text-foreground">{tp("+ Pekerjaan baru")}</h2>
-            <p className="mb-3 text-xs text-muted-foreground">{tp("Klien lama datang lagi? Buat pekerjaan baru di sini tanpa menambah data klien.")}</p>
-            <ClientNewJobForm action={createJobForClient.bind(null, client.id)} services={services} staff={staff} defaultPicId={staff.some((s) => s.id === user.id) ? user.id : undefined} withBilling={canBill} />
-          </Card>
-        )}
-
+      <div className="grid grid-cols-1 gap-4">
         <Card>
-          <h2 className="mb-3 text-base font-bold text-foreground">{tp("Pekerjaan Terkait")}</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-foreground">{tp("Pekerjaan Terkait")}</h2>
+            {showNewJob && (
+              <Popup trigger={tp("+ Pekerjaan baru")} title={tp("Pekerjaan baru")} description={tp("Klien lama datang lagi? Buat pekerjaan baru di sini tanpa menambah data klien.")}>
+                <ClientNewJobForm action={createJobForClient.bind(null, client.id)} services={services} staff={staff} defaultPicId={staff.some((s) => s.id === user.id) ? user.id : undefined} withBilling={canBill} />
+              </Popup>
+            )}
+          </div>
           {client.jobs.length === 0 ? (
             <EmptyState title={tp("Belum ada pekerjaan.")} />
           ) : (
@@ -412,7 +414,7 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-foreground">{tp("Dokumen Terkait")}</h2>
             {canUploadDocuments && (
-              <Link href={`/documents/new?clientId=${client.id}`} className="text-xs font-medium text-primary hover:underline">
+              <Link href={`/documents/new?clientId=${client.id}`} scroll={false} className="text-xs font-medium text-primary hover:underline">
                 {tp("+ Unggah Dokumen")}
               </Link>
             )}

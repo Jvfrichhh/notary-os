@@ -192,7 +192,7 @@ export default async function DashboardPage(props: Async<PageProps>) {
         </div>
         {canCreateJobs && (
           <Link
-            href="/clients/new"
+            href="/clients/new" scroll={false}
             className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-bold text-primary-foreground shadow-card hover:opacity-90"
           >
             <Plus className="h-4 w-4" strokeWidth={2.6} />

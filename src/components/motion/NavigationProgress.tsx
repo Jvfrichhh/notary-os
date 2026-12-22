@@ -19,6 +19,7 @@ export function NavigationProgress() {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as HTMLElement | null)?.closest?.("a");
       if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      if (a.hasAttribute("data-modal-close") && a.closest("dialog")) return; // menutup pop up, bukan pindah halaman
       const href = a.getAttribute("href");
       if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) return;
       const url = new URL(href, window.location.href);

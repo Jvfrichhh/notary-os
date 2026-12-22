@@ -48,6 +48,8 @@ import { suggestCovernoteItems } from "@/lib/covernote";
 import { stagesFor } from "@/lib/ppatStages";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { isNotary as isNotaryRole } from "@/lib/trash";
 
 export const dynamic = "force-dynamic";
@@ -513,11 +515,11 @@ export default async function JobDetailPage(props: Async<{
                 if (options.length === 0) return null;
                 if (isFinal) return null;
                 const form = (
-                  <form action={createDeedDraft.bind(null, job.id)} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <form action={createDeedDraft.bind(null, job.id)} className="space-y-4">
                     <select
                       name="templateKey"
                       defaultValue={suggested && options.some((o) => o.key === suggested) ? suggested : options[0].key}
-                      className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
+                      className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                     >
                       {options.map((o) => (
                         <option key={o.key} value={o.key}>
@@ -525,19 +527,20 @@ export default async function JobDetailPage(props: Async<{
                         </option>
                       ))}
                     </select>
-                    <button type="submit" className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
-                      {tp("Buat Draft Akta")}
-                    </button>
+                    <PopupSubmit>{tp("Buat Draft Akta")}</PopupSubmit>
                   </form>
                 );
                 // Sudah ada draft: pembuatan draft lain disembunyikan agar tidak terbuat ganda.
-                return job.deedDrafts.length === 0 ? (
-                  form
-                ) : (
-                  <details>
-                    <summary className="cursor-pointer text-xs font-medium text-primary">{tp("+ Draft akta lain untuk pekerjaan ini")}</summary>
-                    <div className="mt-2">{form}</div>
-                  </details>
+                const first = job.deedDrafts.length === 0;
+                return (
+                  <Popup
+                    trigger={first ? tp("+ Buat Draft Akta") : tp("+ Draft akta lain untuk pekerjaan ini")}
+                    title={tp("Buat Draft Akta")}
+                    description={tp("Data klien terisi otomatis dari pekerjaan ini.")}
+                    className={first ? undefined : "text-xs font-medium text-primary hover:underline"}
+                  >
+                    {form}
+                  </Popup>
                 );
               })()
             ) : (
@@ -594,23 +597,23 @@ export default async function JobDetailPage(props: Async<{
             </div>
 
             {canEdit && (
-              <form action={addJobTask.bind(null, job.id)} className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3 sm:flex-nowrap">
-                <input
-                  name="title"
-                  required
-                  placeholder={tp("Tambah tugas baru...")}
-                  className="min-w-0 flex-1 basis-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 sm:basis-0"
-                />
-                <input
-                  type="date"
-                  name="dueDate"
-                  title={tp("Tenggat (opsional)")}
-                  className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground sm:w-36 sm:flex-none"
-                />
-                <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
-                  {tp("Tambah")}
-                </button>
-              </form>
+              <div className="mt-3 border-t border-border pt-3">
+                <Popup trigger={tp("+ Tambah tugas")} title={tp("Tambah tugas")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                <form action={addJobTask.bind(null, job.id)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <label className="sm:col-span-2">
+                    <span className="mb-1 block text-xs text-muted-foreground">{tp("Tugas")}</span>
+                    <input name="title" required pattern=".*\S.*" maxLength={300} placeholder={tp("Tambah tugas baru...")} className={fieldCls} />
+                  </label>
+                  <label>
+                    <span className="mb-1 block text-xs text-muted-foreground">{tp("Tenggat (opsional)")}</span>
+                    <input type="date" name="dueDate" className={fieldCls} />
+                  </label>
+                  <div className="sm:col-span-2">
+                    <PopupSubmit>{tp("Tambah")}</PopupSubmit>
+                  </div>
+                </form>
+                </Popup>
+              </div>
             )}
           </Card>
 
@@ -644,10 +647,12 @@ export default async function JobDetailPage(props: Async<{
               {appointments.length === 0 && <p className="py-2.5 text-sm text-muted-foreground">{tp("Belum ada jadwal.")}</p>}
             </div>
             {canEdit && !isFinal && (
-              <form action={createAppointment.bind(null, job.id)} className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
-                <label className="w-full sm:w-44">
+              <div className="mt-3 border-t border-border pt-3">
+              <Popup trigger={tp("+ Tambah jadwal")} title={tp("Tambah jadwal")} description={tp("Jadwal tanda tangan atau pertemuan. Tampil di Kalender; klien diberi tahu lewat portal.")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+              <form action={createAppointment.bind(null, job.id)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label>
                   <span className="mb-1 block text-xs text-muted-foreground">{tp("Jenis")}</span>
-                  <select name="type" defaultValue="signing" className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground">
+                  <select name="type" defaultValue="signing" className={fieldCls}>
                     <option value="signing">{tp("Tanda tangan akta")}</option>
                     <option value="meeting">{tp("Pertemuan")}</option>
                     <option value="follow-up">{tp("Tindak lanjut")}</option>
@@ -655,20 +660,22 @@ export default async function JobDetailPage(props: Async<{
                 </label>
                 <label>
                   <span className="mb-1 block text-xs text-muted-foreground">{tp("Tanggal")}</span>
-                  <input type="date" name="date" required min={toDateInput(todayStart)} className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+                  <input type="date" name="date" required min={toDateInput(todayStart)} className={fieldCls} />
                 </label>
                 <label>
                   <span className="mb-1 block text-xs text-muted-foreground">{tp("Jam")}</span>
-                  <input type="time" name="time" className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+                  <input type="time" name="time" className={fieldCls} />
                 </label>
-                <label className="min-w-0 flex-1">
+                <label>
                   <span className="mb-1 block text-xs text-muted-foreground">{tp("Catatan (opsional)")}</span>
-                  <input name="notes" maxLength={300} placeholder={tp("mis. bawa KTP & sertipikat asli")} className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+                  <input name="notes" maxLength={300} placeholder={tp("mis. bawa KTP & sertipikat asli")} className={fieldCls} />
                 </label>
-                <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                <div className="sm:col-span-2"><PopupSubmit>
                   {tp("Jadwalkan")}
-                </button>
+                </PopupSubmit></div>
               </form>
+              </Popup>
+              </div>
             )}
           </Card>
 
@@ -716,23 +723,27 @@ export default async function JobDetailPage(props: Async<{
               {originals.length === 0 && <p className="py-2.5 text-sm text-muted-foreground">{tp("Belum ada dokumen asli yang dicatat.")}</p>}
             </div>
             {canEdit && (
-              <form action={receiveOriginalDocument.bind(null, job.id)} className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
-                <label className="min-w-0 flex-1">
+              <div className="mt-3 border-t border-border pt-3">
+              <Popup trigger={tp("+ Terima dokumen asli")} title={tp("Terima dokumen asli")} description={tp("Sertipikat, BPKB, dan surat asli lain yang diterima dari klien. Catat saat diterima dan saat dikembalikan.")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+              <form action={receiveOriginalDocument.bind(null, job.id)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label>
                   <span className="mb-1 block text-xs text-muted-foreground">{tp("Dokumen asli")}</span>
-                  <input name="description" required minLength={3} maxLength={300} placeholder={tp("mis. Sertipikat Hak Milik Nomor 123/Babakan")} className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+                  <input name="description" required minLength={3} maxLength={300} placeholder={tp("mis. Sertipikat Hak Milik Nomor 123/Babakan")} className={fieldCls} />
                 </label>
                 <label>
                   <span className="mb-1 block text-xs text-muted-foreground">{tp("Diterima dari")}</span>
-                  <input name="receivedFrom" maxLength={120} className="w-40 rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+                  <input name="receivedFrom" maxLength={120} className={fieldCls} />
                 </label>
                 <label>
                   <span className="mb-1 block text-xs text-muted-foreground">{tp("Tanggal")}</span>
-                  <input type="date" name="receivedAt" defaultValue={toDateInput(todayStart)} className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+                  <input type="date" name="receivedAt" defaultValue={toDateInput(todayStart)} className={fieldCls} />
                 </label>
-                <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                <div className="sm:col-span-2"><PopupSubmit>
                   {tp("Catat diterima")}
-                </button>
+                </PopupSubmit></div>
               </form>
+              </Popup>
+              </div>
             )}
           </Card>
 
@@ -742,7 +753,7 @@ export default async function JobDetailPage(props: Async<{
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-foreground">{tp("Dokumen (")}{job.documents.length})</h2>
                 {canUploadDocuments && (
-                  <Link href={`/documents/new?jobId=${job.id}`} className="text-xs font-medium text-primary hover:underline">
+                  <Link href={`/documents/new?jobId=${job.id}`} scroll={false} className="text-xs font-medium text-primary hover:underline">
                     {tp("+ Upload Dokumen")}
                   </Link>
                 )}
@@ -829,7 +840,7 @@ export default async function JobDetailPage(props: Async<{
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-foreground">{tp("Akta PPAT (")}{job.ppatDeeds.length})</h2>
                 {canEditArchive && !isFinal && (
-                  <Link href={`/ppat/new?jobId=${job.id}`} className="text-xs font-medium text-primary hover:underline">
+                  <Link href={`/ppat/new?jobId=${job.id}`} scroll={false} className="text-xs font-medium text-primary hover:underline">
                     {tp("+ Daftarkan akta PPAT")}
                   </Link>
                 )}
@@ -858,9 +869,10 @@ export default async function JobDetailPage(props: Async<{
           {/* Covernote ke bank (Notaris/PPAT) */}
           {isNotary && (isPpatService || job.ppatDeeds.length > 0 || job.deeds.length > 0) && (
             <Card>
-              <details>
-                <summary className="cursor-pointer text-sm font-semibold text-foreground">{tp("Covernote ke bank")}</summary>
-                <form action={createCovernote.bind(null, job.id)} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-foreground">{tp("Covernote ke bank")}</h2>
+                <Popup trigger={tp("+ Buat covernote")} title={tp("Covernote ke bank")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                <form action={createCovernote.bind(null, job.id)} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="text-sm">
                     <span className="mb-1 block text-xs text-muted-foreground">{tp("Kepada (bank & cabang)")}</span>
                     <input name="bank" required placeholder={tp("mis. PT Bank Mandiri (Persero) Tbk. KCP Bogor Pajajaran")} className={fieldCls} />
@@ -886,13 +898,14 @@ export default async function JobDetailPage(props: Async<{
                     <input name="note" className={fieldCls} />
                   </label>
                   <div className="sm:col-span-2">
-                    <button type="submit" className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+                    <PopupSubmit>
                       {tp("Buat covernote (Word)")}
-                    </button>
+                    </PopupSubmit>
                     <span className="ml-2 text-xs text-muted-foreground">{tp("Nomor otomatis; file tersimpan di Dokumen pekerjaan ini.")}</span>
                   </div>
                 </form>
-              </details>
+                            </Popup>
+              </div>
             </Card>
           )}
 
@@ -921,7 +934,13 @@ export default async function JobDetailPage(props: Async<{
                   ))}
                 </ul>
               )}
-              {canEditArchive && <QuickDeedForm jobId={job.id} defaultJenis={job.serviceType?.name ?? ""} jobOpen={job.status !== "COMPLETED" && job.status !== "CANCELLED"} />}
+              {canEditArchive && (
+                <div className="mt-3 border-t border-border pt-3">
+                  <Popup trigger={tp("+ Catat nomor akta")} title={tp("Catat nomor akta")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                    <QuickDeedForm jobId={job.id} defaultJenis={job.serviceType?.name ?? ""} jobOpen={job.status !== "COMPLETED" && job.status !== "CANCELLED"} />
+                  </Popup>
+                </div>
+              )}
             </Card>
           )}
         </div>
@@ -1021,7 +1040,7 @@ export default async function JobDetailPage(props: Async<{
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-foreground">{tp("Pembayaran")}</h2>
                 {canEditFinance && job.payments.length === 0 && (
-                  <Link href={`/payments/new?jobId=${job.id}`} className="text-xs font-medium text-primary hover:underline">
+                  <Link href={`/payments/new?jobId=${job.id}`} scroll={false} className="text-xs font-medium text-primary hover:underline">
                     {tp("+ Buat tagihan")}
                   </Link>
                 )}

@@ -9,6 +9,8 @@ import { deedTemplateOptions, getDeedTemplate, variantLabels } from "@/lib/deeds
 import { SERVICE_CATALOG } from "@/lib/serviceCatalog";
 import { createDeedDraftFromList } from "@/app/(dashboard)/jobs/[id]/deeds/actions";
 import { getT } from "@/lib/i18n/server";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 
 export const dynamic = "force-dynamic";
 
@@ -87,11 +89,52 @@ export default async function DeedsPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{tp("Draft Akta")}</h1>
         <p className="text-sm text-muted-foreground">
           {tp("Buat draft akta dari template, isi datanya, lalu unduh Minuta (garis hitam) dan Salinan (garis merah) dalam format Word.")}
         </p>
+      </div>
+        {canEdit && (
+          <Popup trigger={tp("+ Buat Draft Akta")} title={tp("Buat Draft Akta")} description={tp("Pilih pekerjaan dan jenis akta.")} className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+          {jobs.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {tp("Belum ada job aktif. Draft akta selalu terkait dengan satu job; job dibuat oleh Notaris melalui Tambah Klien.")}
+            </p>
+          ) : (
+            <form action={createDeedDraftFromList} className="grid grid-cols-1 gap-4">
+              <label>
+                <span className="mb-1 block text-xs text-muted-foreground">{tp("Pekerjaan / klien")}</span>
+                <select name="jobId" required className={selectCls} defaultValue="">
+                  <option value="" disabled>
+                    {tp("— Pilih pekerjaan —")}
+                  </option>
+                  {jobs.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.jobNumber} — {j.client.fullName}
+                      {j.serviceType ? ` (${j.serviceType.name})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="mb-1 block text-xs text-muted-foreground">{tp("Jenis akta")}</span>
+                <select name="templateKey" required className={selectCls}>
+                  {templates.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <PopupSubmit>
+                {tp("Buat Draft")}
+              </PopupSubmit>
+            </form>
+          )}
+          </Popup>
+        )}
       </div>
 
       <Card className="p-0">
@@ -140,47 +183,6 @@ export default async function DeedsPage() {
           </ul>
         )}
       </Card>
-
-      {canEdit && (
-        <Card>
-          <h2 className="mb-3 text-base font-bold text-foreground">{tp("Buat Draft Akta (pilih pekerjaan & jenis akta)")}</h2>
-          {jobs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {tp("Belum ada job aktif. Draft akta selalu terkait dengan satu job; job dibuat oleh Notaris melalui Tambah Klien.")}
-            </p>
-          ) : (
-            <form action={createDeedDraftFromList} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-              <label>
-                <span className="mb-1 block text-xs text-muted-foreground">{tp("Pekerjaan / klien")}</span>
-                <select name="jobId" required className={selectCls} defaultValue="">
-                  <option value="" disabled>
-                    {tp("— Pilih pekerjaan —")}
-                  </option>
-                  {jobs.map((j) => (
-                    <option key={j.id} value={j.id}>
-                      {j.jobNumber} — {j.client.fullName}
-                      {j.serviceType ? ` (${j.serviceType.name})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span className="mb-1 block text-xs text-muted-foreground">{tp("Jenis akta")}</span>
-                <select name="templateKey" required className={selectCls}>
-                  {templates.map((t) => (
-                    <option key={t.key} value={t.key}>
-                      {t.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
-                {tp("Buat Draft")}
-              </button>
-            </form>
-          )}
-        </Card>
-      )}
 
       <Card className="p-0">
         <div className="border-b border-border px-5 py-3">

@@ -107,7 +107,7 @@ export function DerivativeForm({ action, label, deeds, documents, lockedDeed, ca
 
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton label={label} />
-        <Link href={cancelHref} className="text-sm text-muted-foreground hover:text-foreground">
+        <Link href={cancelHref} data-modal-close className="text-sm text-muted-foreground hover:text-foreground">
           {tp("Batal")}
         </Link>
       </div>

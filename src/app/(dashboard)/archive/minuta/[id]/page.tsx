@@ -132,7 +132,7 @@ export default async function MinutaDetailPage(props: Async<{ params: { id: stri
               {repertoriumOptions.length === 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {tp("Belum ada Repertorium untuk akta ini.")}{" "}
-                  <Link href={`/notary-record/new?deedId=${minuta.deed.id}`} className="text-primary hover:underline">
+                  <Link href={`/notary-record/new?deedId=${minuta.deed.id}`} scroll={false} className="text-primary hover:underline">
                     {tp("Catat sekarang")}
                   </Link>
                   .

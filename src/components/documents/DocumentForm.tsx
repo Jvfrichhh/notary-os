@@ -146,7 +146,7 @@ export function DocumentForm({ action, clients, jobs, lockedClient, lockedJob, c
 
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton busy={busy} uploading={uploading} />
-        <Link href={cancelHref} className="text-sm text-muted-foreground hover:text-foreground">
+        <Link href={cancelHref} data-modal-close className="text-sm text-muted-foreground hover:text-foreground">
           {tp("Batal")}
         </Link>
       </div>

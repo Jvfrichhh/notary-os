@@ -119,7 +119,7 @@ export function RepertoriumForm({ action, deeds, lockedDeedId, cancelHref }: Rep
 
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton />
-        <Link href={cancelHref} className="text-sm text-muted-foreground hover:text-foreground">
+        <Link href={cancelHref} data-modal-close className="text-sm text-muted-foreground hover:text-foreground">
           {tp("Batal")}
         </Link>
       </div>

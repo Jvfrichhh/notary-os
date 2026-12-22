@@ -3,12 +3,15 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { recordOldDeeds } from "@/app/(dashboard)/archive/actions";
+import { usePopup } from "@/components/popup/DialogShell";
+import { toast } from "@/components/popup/toast";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
 
 /** Catat nomor akta (akta lama / akta yang tidak dibuat dari draft) langsung dari halaman pekerjaan. */
 export function QuickDeedForm({ jobId, defaultJenis, jobOpen }: { jobId: string; defaultJenis: string; jobOpen: boolean }) {
   const tp = usePhrase();
   const router = useRouter();
+  const popup = usePopup();
   const [nomor, setNomor] = useState("");
   const [tanggal, setTanggal] = useState("");
   const [jenis, setJenis] = useState(defaultJenis);
@@ -26,13 +29,16 @@ export function QuickDeedForm({ jobId, defaultJenis, jobOpen }: { jobId: string;
         setNomor("");
         setTanggal("");
         router.refresh();
+        if (popup) {
+          toast(r.ok);
+          popup.close();
+        }
       }
     });
   }
 
   return (
-    <form onSubmit={save} className="mt-3 space-y-2 rounded-lg border border-dashed border-border p-3">
-      <p className="text-xs font-semibold text-foreground">{tp("Catat nomor akta")}</p>
+    <form onSubmit={save} className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs text-muted-foreground">
           {tp("Nomor")}

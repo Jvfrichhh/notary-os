@@ -278,7 +278,7 @@ export function ClientForm({ action, client, cancelHref, newJob }: ClientFormPro
 
       <div className="flex items-center gap-3">
         <SubmitButton pending={pending} label={client ? tp("Simpan Perubahan") : newJob ? tp("Simpan Klien & Pekerjaan") : tp("Simpan Klien")} />
-        <Link href={cancelHref} className="text-sm text-muted-foreground hover:text-foreground">
+        <Link href={cancelHref} data-modal-close className="text-sm text-muted-foreground hover:text-foreground">
           {tp("Batal")}
         </Link>
       </div>

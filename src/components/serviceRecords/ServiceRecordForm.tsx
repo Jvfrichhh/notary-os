@@ -182,7 +182,7 @@ export function ServiceRecordForm({
           </select>
           <p className="mt-1 text-xs text-muted-foreground">
             {tp("Cuma dokumen yang sudah ada di Document Vault. Belum ada file yang cocok?")}{" "}
-            <Link href={clientId ? `/documents/new?clientId=${clientId}` : "/documents/new"} className="text-primary hover:underline">
+            <Link target="_blank" href={clientId ? `/documents/new?clientId=${clientId}` : "/documents/new"} className="text-primary hover:underline">
               {tp("Upload dulu")}
             </Link>
             .
@@ -197,7 +197,7 @@ export function ServiceRecordForm({
 
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton label={initial ? tp("Simpan Perubahan") : tp("Simpan {0}", [moduleLabel])} />
-        <Link href={cancelHref} className="text-sm text-muted-foreground hover:text-foreground">
+        <Link href={cancelHref} data-modal-close className="text-sm text-muted-foreground hover:text-foreground">
           {tp("Batal")}
         </Link>
       </div>

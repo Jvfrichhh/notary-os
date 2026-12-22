@@ -12,6 +12,8 @@ import { formatCurrency, formatDate, formatDateTime, formatStatusLabel, toDateIn
 import { cancelReceipt, recordPayment, refundPayment } from "@/app/(dashboard)/payments/actions";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 
 export const dynamic = "force-dynamic";
 
@@ -137,9 +139,8 @@ export default async function PaymentDetailPage(props: Async<{ params: { id: str
       </Card>
 
       {canEdit && remaining > 0 && p.status !== "REFUNDED" && (
-        <Card>
-          <h2 className="mb-3 text-base font-bold text-foreground">{tp("Catat pembayaran masuk")}</h2>
-          <form action={recordPayment.bind(null, p.id)} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <Popup trigger={tp("+ Catat pembayaran masuk")} title={tp("Catat pembayaran masuk")}>
+          <form action={recordPayment.bind(null, p.id)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label>
               <span className="mb-1 block text-xs text-muted-foreground">{tp("Jumlah (Rp)")}</span>
               <input name="amount" inputMode="numeric" required defaultValue={String(remaining)} className={inputCls} />
@@ -160,14 +161,14 @@ export default async function PaymentDetailPage(props: Async<{ params: { id: str
               <span className="mb-1 block text-xs text-muted-foreground">{tp("Keterangan")}</span>
               <input name="note" maxLength={200} placeholder={tp("mis. DP / angsuran ke-2")} className={inputCls} />
             </label>
-            <div className="sm:col-span-4">
-              <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+            <div className="sm:col-span-2">
+              <PopupSubmit>
                 {tp("Simpan & buat kuitansi")}
-              </button>
+              </PopupSubmit>
               <span className="ml-2 text-xs text-muted-foreground">{tp("Jumlah terisi sisa tagihan; ubah bila klien membayar sebagian.")}</span>
             </div>
           </form>
-        </Card>
+        </Popup>
       )}
 
       <Card className="p-0">

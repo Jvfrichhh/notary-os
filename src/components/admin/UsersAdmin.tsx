@@ -10,6 +10,7 @@ import {
   setInternalUserActive,
   type UserAdminState
 } from "@/app/(dashboard)/admin/users/actions";
+import { Popup } from "@/components/popup/Popup";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
 
 export type AdminUserRow = {
@@ -73,7 +74,7 @@ function CreateUserForm({ roles }: { roles: RoleOption[] }) {
   const [state, action] = useFormState(createInternalUser, initial);
   return (
     <form action={action} className="space-y-3">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <input name="name" required placeholder={tp("Nama lengkap")} className={inputCls} />
         <input name="email" type="email" required placeholder={tp("Email (untuk login)")} className={inputCls} />
         <input name="phone" placeholder={tp("No. HP (opsional)")} className={inputCls} />
@@ -164,7 +165,9 @@ export function UsersAdmin({ users, roles, currentUserId }: { users: AdminUserRo
     <div className="space-y-6">
       <div className="surface p-5">
         <h2 className="mb-3 text-base font-bold text-foreground">{tp("Tambah User Internal")}</h2>
-        <CreateUserForm roles={roles} />
+        <Popup trigger={tp("+ Tambah User")} title={tp("Tambah User")} description={tp("Password sementara ditampilkan sekali setelah akun dibuat.")}>
+          <CreateUserForm roles={roles} />
+        </Popup>
       </div>
       <div className="surface p-5">
         <h2 className="mb-1 text-base font-bold text-foreground">{tp("Daftar User (")}{users.length})</h2>

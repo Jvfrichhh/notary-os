@@ -29,7 +29,7 @@ export default async function CompaniesPage(props: Async<{ searchParams: { q?: s
           <p className="text-sm text-muted-foreground">{tp("Data badan usaha klien: akta pendirian, SK, modal, pemegang saham, pengurus. Mengisi otomatis draft PKR & peralihan saham, dan diperbarui setelah aktanya disahkan.")}</p>
         </div>
         {canEdit && (
-          <Link href="/companies/new" className="flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
+          <Link href="/companies/new" scroll={false} className="flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
             <Plus className="h-4 w-4" /> {tp("Tambah")}
           </Link>
         )}

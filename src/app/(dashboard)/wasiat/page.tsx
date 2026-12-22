@@ -54,7 +54,7 @@ export default async function WasiatPage(props: Async<PageProps>) {
           <p className="text-sm text-muted-foreground">{tp("Pelacakan internal pencatatan wasiat.")}</p>
         </div>
         {canEdit && (
-          <Link href="/wasiat/new" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+          <Link href="/wasiat/new" scroll={false} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
             {tp("+ Catat Wasiat")}
           </Link>
         )}

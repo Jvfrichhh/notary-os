@@ -22,7 +22,7 @@ export default async function NewCompanyPage(props: Async<{ searchParams: { job?
   const jenis = /^cv\b/i.test(guess) ? "CV" : /yayasan/i.test(guess) ? "Yayasan" : /koperasi/i.test(guess) ? "Koperasi" : "PT";
   return (
     <div className="max-w-3xl space-y-4">
-      <Link href={job ? `/jobs/${job.id}` : "/companies"} className="text-xs text-muted-foreground hover:text-foreground">
+      <Link data-page-back href={job ? `/jobs/${job.id}` : "/companies"} className="text-xs text-muted-foreground hover:text-foreground">
         ← {job ? tp("Kembali ke pekerjaan") : tp("Data Perseroan")}
       </Link>
       <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{tp("Tambah Data Perseroan")}</h1>

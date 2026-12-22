@@ -6,6 +6,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { formatDate } from "@/lib/format";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { suggestRecordNumber, yearRange } from "@/lib/serviceRecordNumber";
 import { createCopyCertification } from "@/app/(dashboard)/legalisir/actions";
 
@@ -45,12 +47,63 @@ export default async function LegalisirPage(props: Async<{ searchParams?: { q?: 
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{t("records.legalisir.title")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("records.legalisir.subtitle")}
-        </p>
+      <div id="catat" className="flex scroll-mt-24 flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{t("records.legalisir.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("records.legalisir.subtitle")}</p>
+        </div>
+        {canEdit && (
+          <Popup trigger={`+ ${t("records.legalisir.formTitle")}`} title={t("records.legalisir.formTitle")} className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+            <form action={createCopyCertification} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label>
+                <span className="mb-1 block text-xs text-muted-foreground">{t("records.common.number")}</span>
+                <input name="number" required maxLength={60} defaultValue={suggested} className={field} />
+              </label>
+              <label>
+                <span className="mb-1 block text-xs text-muted-foreground">{t("records.common.date")}</span>
+                <input name="date" type="date" required defaultValue={today.toISOString().slice(0, 10)} className={field} />
+              </label>
+              <label className="sm:col-span-2">
+                <span className="mb-1 block text-xs text-muted-foreground">{t("records.legalisir.fDocument")}</span>
+                <input name="documentTitle" required minLength={2} maxLength={300} placeholder={tp("mis. Ijazah S1 atas nama ..., Sertipikat Hak Milik Nomor ...")} className={field} />
+              </label>
+              <label>
+                <span className="mb-1 block text-xs text-muted-foreground">{t("records.legalisir.requester")}</span>
+                <input name="requesterName" required minLength={2} className={field} />
+              </label>
+              <label>
+                <span className="mb-1 block text-xs text-muted-foreground">{t("records.legalisir.fCopies")}</span>
+                <input name="copies" type="number" min={1} max={999} defaultValue={1} className={field} />
+              </label>
+              <label className="sm:col-span-2">
+                <span className="mb-1 block text-xs text-muted-foreground">{t("records.common.notes")}</span>
+                <textarea name="notes" rows={2} maxLength={1000} className={field} />
+              </label>
+              <div className="sm:col-span-2">
+                <PopupSubmit>
+                  {t("records.legalisir.submit")}
+                </PopupSubmit>
+                <p className="mt-2 text-xs text-muted-foreground">{t("records.common.immutable")}</p>
+              </div>
+            </form>
+          </Popup>
+        )}
       </div>
+      {canEdit && (searchParams?.ok || searchParams?.err) && (
+        <div className="space-y-1">
+            {searchParams?.ok && <p className="text-xs text-status-on-track">{t("records.legalisir.saved")}</p>}
+            {searchParams?.err === "invalid" && (
+              <p role="alert" className="text-xs text-status-overdue">
+                {t("records.legalisir.invalid")}
+              </p>
+            )}
+            {searchParams?.err === "nomor" && (
+              <p role="alert" className="text-xs text-status-overdue">
+                {t("records.common.numberTaken")}
+              </p>
+            )}
+        </div>
+      )}
 
       <Card className="!p-0">
         <form className="border-b border-border p-4">
@@ -88,56 +141,6 @@ export default async function LegalisirPage(props: Async<{ searchParams?: { q?: 
         )}
       </Card>
 
-      {canEdit && (
-        <Card>
-          <div id="catat" className="scroll-mt-24 space-y-3">
-            <h2 className="text-base font-bold text-foreground">{t("records.legalisir.formTitle")}</h2>
-            {searchParams?.ok && <p className="text-xs text-status-on-track">{t("records.legalisir.saved")}</p>}
-            {searchParams?.err === "invalid" && (
-              <p role="alert" className="text-xs text-status-overdue">
-                {t("records.legalisir.invalid")}
-              </p>
-            )}
-            {searchParams?.err === "nomor" && (
-              <p role="alert" className="text-xs text-status-overdue">
-                {t("records.common.numberTaken")}
-              </p>
-            )}
-            <form action={createCopyCertification} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label>
-                <span className="mb-1 block text-xs text-muted-foreground">{t("records.common.number")}</span>
-                <input name="number" required maxLength={60} defaultValue={suggested} className={field} />
-              </label>
-              <label>
-                <span className="mb-1 block text-xs text-muted-foreground">{t("records.common.date")}</span>
-                <input name="date" type="date" required defaultValue={today.toISOString().slice(0, 10)} className={field} />
-              </label>
-              <label className="sm:col-span-2">
-                <span className="mb-1 block text-xs text-muted-foreground">{t("records.legalisir.fDocument")}</span>
-                <input name="documentTitle" required minLength={2} maxLength={300} placeholder={tp("mis. Ijazah S1 atas nama ..., Sertipikat Hak Milik Nomor ...")} className={field} />
-              </label>
-              <label>
-                <span className="mb-1 block text-xs text-muted-foreground">{t("records.legalisir.requester")}</span>
-                <input name="requesterName" required minLength={2} className={field} />
-              </label>
-              <label>
-                <span className="mb-1 block text-xs text-muted-foreground">{t("records.legalisir.fCopies")}</span>
-                <input name="copies" type="number" min={1} max={999} defaultValue={1} className={field} />
-              </label>
-              <label className="sm:col-span-2">
-                <span className="mb-1 block text-xs text-muted-foreground">{t("records.common.notes")}</span>
-                <textarea name="notes" rows={2} maxLength={1000} className={field} />
-              </label>
-              <div className="sm:col-span-2">
-                <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
-                  {t("records.legalisir.submit")}
-                </button>
-                <p className="mt-2 text-xs text-muted-foreground">{t("records.common.immutable")}</p>
-              </div>
-            </form>
-          </div>
-        </Card>
-      )}
     </div>
   );
 }

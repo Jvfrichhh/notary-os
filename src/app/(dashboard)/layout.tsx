@@ -12,13 +12,16 @@ import { GlassBackdrop } from "@/components/skin/GlassBackdrop";
 import { GlassPointer } from "@/components/skin/GlassPointer";
 import { PageTransition } from "@/components/motion/PageTransition";
 import { TrashUndoBar } from "@/components/trash/TrashUndoBar";
+import { RouteModal } from "@/components/popup/RouteModal";
+import { Toaster } from "@/components/popup/Toaster";
+import { RowLinks } from "@/components/popup/RowLinks";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BACKGROUND, isBackgroundPreset, userImageUrl } from "@/lib/userAppearance";
 
 // Layout membaca session -> selalu dinamis (tidak boleh di-cache lintas user).
 export const dynamic = "force-dynamic";
 
-export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children, modal }: { children: React.ReactNode; modal: React.ReactNode }) {
   // Middleware sudah menjamin user login; requireUser() hanya fallback aman.
   const user = await requireUser();
   // Latar pilihan pengguna (Pengaturan > Tampilan).
@@ -52,6 +55,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <TrashUndoBar />
         </Suspense>
       </div>
+      <RouteModal>{modal}</RouteModal>
+      <Toaster />
+      <RowLinks />
     </div>
   );
 }

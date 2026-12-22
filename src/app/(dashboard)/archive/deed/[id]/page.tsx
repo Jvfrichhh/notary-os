@@ -10,6 +10,8 @@ import { formatDate, formatStatusLabel } from "@/lib/format";
 import { updateDeedStatus, archiveDeed, restoreDeed, createDeedCorrection, markDeedCorrectionDelivered } from "@/app/(dashboard)/archive/actions";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 
 export const dynamic = "force-dynamic";
 
@@ -124,7 +126,7 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-foreground">{tp("Repertorium")}</h2>
               {canEdit && !deed.repertorium && (
-                <Link href={`/notary-record/new?deedId=${deed.id}`} className="text-xs font-medium text-primary hover:underline">
+                <Link href={`/notary-record/new?deedId=${deed.id}`} scroll={false} className="text-xs font-medium text-primary hover:underline">
                   {tp("+ Catat Repertorium")}
                 </Link>
               )}
@@ -253,7 +255,9 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
                 {deed.corrections.length === 0 && <p className="py-2.5 text-sm text-muted-foreground">{tp("Belum ada pembetulan.")}</p>}
               </div>
               {canEdit && (
-                <form action={createDeedCorrection.bind(null, deed.id)} className="mt-3 space-y-2 border-t border-border pt-3">
+                <div className="mt-3 border-t border-border pt-3">
+                <Popup trigger={tp("+ Catat pembetulan")} title={tp("Catat pembetulan")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                <form action={createDeedCorrection.bind(null, deed.id)} className="space-y-4">
                   <div className="flex flex-wrap gap-2">
                     <label className="w-40">
                       <span className="mb-1 block text-xs text-muted-foreground">{tp("Nomor akta BA")}</span>
@@ -276,10 +280,12 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
                       className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                     />
                   </label>
-                  <button type="submit" className="rounded-md border border-primary px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10">
+                  <PopupSubmit>
                     {tp("Catat pembetulan")}
-                  </button>
+                  </PopupSubmit>
                 </form>
+                </Popup>
+                </div>
               )}
             </div>
           </Card>
@@ -355,7 +361,7 @@ async function ArchiveSection({
           {title} ({count})
         </h2>
         {canEdit && (
-          <Link href={addHref} className="text-xs font-medium text-primary hover:underline">
+          <Link href={addHref} scroll={false} className="text-xs font-medium text-primary hover:underline">
             {tp("+ Tambah")} {title}
           </Link>
         )}

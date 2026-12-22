@@ -1,8 +1,12 @@
 "use client";
 
+import { useEffect } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { addTitipan, voidTitipan, type TitipanState } from "@/app/(dashboard)/payments/titipan-actions";
 import { TITIPAN_KINDS } from "@/lib/titipan";
+import { Popup } from "@/components/popup/Popup";
+import { usePopup } from "@/components/popup/DialogShell";
+import { toast } from "@/components/popup/toast";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
 
 export interface TitipanRow {
@@ -30,15 +34,66 @@ function Submit() {
   );
 }
 
+/** Isian satu catatan titipan; menutup pop up setelah tersimpan. */
+function TitipanForm({ paymentId }: { paymentId: string }) {
+  const tp = usePhrase();
+  const popup = usePopup();
+  const [state, action] = useFormState(addTitipan.bind(null, paymentId), {} as TitipanState);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const field = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
+  const lbl = "mb-1 block text-xs text-muted-foreground";
+  useEffect(() => {
+    if (!state.ok) return;
+    toast(tp(state.ok));
+    popup?.close();
+  }, [state, popup, tp]);
+  return (
+    <form action={action} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <label>
+        <span className={lbl}>{tp("Arah")}</span>
+        <select name="direction" className={field} defaultValue="IN">
+          <option value="IN">{tp("Diterima dari klien")}</option>
+          <option value="OUT">{tp("Disetor / dikembalikan")}</option>
+        </select>
+      </label>
+      <label>
+        <span className={lbl}>{tp("Jenis")}</span>
+        <select name="kind" className={field} defaultValue="BPHTB">
+          {TITIPAN_KINDS.map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span className={lbl}>{tp("Jumlah (Rp)")}</span>
+        <input name="amount" inputMode="numeric" required className={field} />
+      </label>
+      <label>
+        <span className={lbl}>{tp("Tanggal")}</span>
+        <input type="date" name="date" required defaultValue={today} className={field} />
+      </label>
+      <label>
+        <span className={lbl}>{tp("NTPN / kode billing / no. bukti")}</span>
+        <input name="reference" className={field} />
+      </label>
+      <label>
+        <span className={lbl}>{tp("Catatan")}</span>
+        <input name="notes" className={field} />
+      </label>
+      {state.error && <p role="alert" className="text-sm text-status-overdue sm:col-span-2">{state.error}</p>}
+      <div className="sm:col-span-2">
+        <Submit />
+      </div>
+    </form>
+  );
+}
+
 /** Buku Titipan satu tagihan: uang titipan diterima & disetor, dengan saldo yang masih dipegang kantor. */
 export function TitipanBook({ paymentId, rows, expected, canEdit }: { paymentId: string; rows: TitipanRow[]; expected: number; canEdit: boolean }) {
   const tp = usePhrase();
-  const [state, action] = useFormState(addTitipan.bind(null, paymentId), {} as TitipanState);
   const live = rows.filter((r) => !r.voidedAt);
   const masuk = live.filter((r) => r.direction === "IN").reduce((n, r) => n + r.amount, 0);
   const keluar = live.filter((r) => r.direction === "OUT").reduce((n, r) => n + r.amount, 0);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
-  const field = "h-10 rounded-md border border-input bg-background px-3 text-sm";
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -60,24 +115,9 @@ export function TitipanBook({ paymentId, rows, expected, canEdit }: { paymentId:
         </div>
       </div>
       {canEdit && (
-        <form action={action} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-3">
-          <select name="direction" className={field} defaultValue="IN">
-            <option value="IN">{tp("Diterima dari klien")}</option>
-            <option value="OUT">{tp("Disetor / dikembalikan")}</option>
-          </select>
-          <select name="kind" className={field} defaultValue="BPHTB">
-            {TITIPAN_KINDS.map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
-          <input name="amount" inputMode="numeric" placeholder={tp("Jumlah (Rp)")} className={`${field} w-36`} />
-          <input type="date" name="date" defaultValue={today} className={field} />
-          <input name="reference" placeholder={tp("NTPN / kode billing / no. bukti")} className={`${field} w-52`} />
-          <input name="notes" placeholder={tp("Catatan")} className={`${field} w-40`} />
-          <Submit />
-          {state.error && <p className="w-full text-sm text-status-overdue">{state.error}</p>}
-          {state.ok && <p className="w-full text-sm text-status-on-track">{state.ok}</p>}
-        </form>
+        <Popup trigger={tp("+ Catat titipan")} title={tp("Catat titipan")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+          <TitipanForm paymentId={paymentId} />
+        </Popup>
       )}
       {rows.length > 0 ? (
         <ul className="divide-y divide-border text-sm">

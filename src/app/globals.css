@@ -1109,6 +1109,9 @@ html[data-skin="glass"] main .page-enter > * > :not(.surface):not(:has(.surface)
     transition: width 420ms var(--side-ease);
   }
   .app-side[data-mini] { width: 68px; }
+  /* Sidebar kecil: halaman yang lebarnya dibatasi ikut mengisi ruang yang terbuka. */
+  .page-enter > [class*="max-w-"] { transition: max-width 420ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .app-side[data-mini] ~ div .page-enter > [class*="max-w-"] { max-width: 100%; }
 }
 .app-side > .sidebar-panel { width: 100%; }
 /* Tulisan memudar di tempat (lebar tetap, jadi tidak terlipat ulang saat panel menyempit). */
@@ -1200,7 +1203,7 @@ html[data-skin="glass"].dark .nav-lens {
 html[data-skin="glass"] [data-lens] .nav-item[aria-current="page"],
 html[data-skin="glass"].dark [data-lens] .nav-item[aria-current="page"] { background-color: transparent; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
-  .app-side, .app-side *, .side-brand, .side-toggle svg, .nav-lens.is-gliding { transition: none !important; }
+  .page-enter > [class*="max-w-"], .app-side, .app-side *, .side-brand, .side-toggle svg, .nav-lens.is-gliding { transition: none !important; }
 }
 /* Scrollbar baru tampil saat area disorot (seperti macOS). */
 html[data-skin="glass"] :not(:hover)::-webkit-scrollbar-thumb { background-color: transparent; }

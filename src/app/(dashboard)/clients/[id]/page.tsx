@@ -130,7 +130,7 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
         <div className="flex flex-wrap items-center gap-2">
           {canEdit && client.status === "ACTIVE" && (
             <Link
-              href={`/clients/${client.id}/edit`}
+              href={`/clients/${client.id}/edit`} scroll={false}
               className="flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
             >
               <Pencil className="h-4 w-4" />

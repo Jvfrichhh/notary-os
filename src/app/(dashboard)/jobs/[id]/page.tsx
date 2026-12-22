@@ -287,9 +287,9 @@ export default async function JobDetailPage(props: Async<{
             </dl>
             {job.notes && <p className="mt-3 whitespace-pre-line rounded-md bg-muted p-3 text-sm text-muted-foreground">{job.notes}</p>}
             {isNotary && !isFinal && (
-              <details className="mt-3 rounded-md border border-border">
-                <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-primary">{tp("Ubah pekerjaan (PIC, target, prioritas, catatan)")}</summary>
-                <form action={updateJobDetails.bind(null, job.id)} className="grid grid-cols-1 gap-3 border-t border-border p-3 sm:grid-cols-3">
+              <div className="mt-4">
+                <Popup trigger={tp("Ubah pekerjaan")} title={tp("Ubah pekerjaan")} description={tp("PIC, target, prioritas, dan catatan.")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                <form action={updateJobDetails.bind(null, job.id)} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <label className="text-sm">
                     <span className="mb-1 block text-xs text-muted-foreground">{tp("Staf penanggung jawab (PIC)")}</span>
                     <select name="picId" defaultValue={job.picId ?? ""} className={fieldCls}>
@@ -322,13 +322,14 @@ export default async function JobDetailPage(props: Async<{
                     <textarea name="notes" rows={3} defaultValue={job.notes ?? ""} className={fieldCls} />
                   </label>
                   <div className="sm:col-span-3">
-                    <button type="submit" className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+                    <PopupSubmit>
                       {tp("Simpan perubahan")}
-                    </button>
+                    </PopupSubmit>
                     <span className="ml-2 text-xs text-muted-foreground">{tp("PIC baru otomatis menerima notifikasi dan tugas yang belum selesai.")}</span>
                   </div>
                 </form>
-              </details>
+                              </Popup>
+              </div>
             )}
           </Card>
 

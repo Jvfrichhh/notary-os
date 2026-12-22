@@ -11,6 +11,7 @@ import { updateDeedStatus, archiveDeed, restoreDeed, createDeedCorrection, markD
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
 import { Popup } from "@/components/popup/Popup";
+import { PopupForm } from "@/components/popup/PopupForm";
 import { PopupSubmit } from "@/components/popup/PopupSubmit";
 
 export const dynamic = "force-dynamic";
@@ -219,17 +220,6 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
               <p className="mt-1 text-xs text-muted-foreground">
                 {tp("Akta yang sudah disahkan tidak diubah. Salah tulis/ketik pada minuta dibetulkan dengan akta Berita Acara Pembetulan; catat nomor dan tanggalnya di sini, beri catatan pada minuta asli, lalu sampaikan salinannya kepada para pihak.")}
               </p>
-              {searchParams?.pembetulan === "ok" && <p className="mt-2 text-xs text-status-on-track">{tp("Pembetulan dicatat.")}</p>}
-              {searchParams?.pembetulan === "invalid" && (
-                <p role="alert" className="mt-2 text-xs text-status-overdue">
-                  {tp("Isi nomor, tanggal, dan uraian pembetulan (minimal 10 huruf).")}
-                </p>
-              )}
-              {searchParams?.pembetulan === "tanggal" && (
-                <p role="alert" className="mt-2 text-xs text-status-overdue">
-                  {tp("Tanggal berita acara tidak boleh sebelum tanggal akta.")}
-                </p>
-              )}
               <div className="mt-2 divide-y divide-border">
                 {deed.corrections.map((c) => (
                   <div key={c.id} className="space-y-1 py-2.5 text-sm">
@@ -257,7 +247,7 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
               {canEdit && (
                 <div className="mt-3 border-t border-border pt-3">
                 <Popup trigger={tp("+ Catat pembetulan")} title={tp("Catat pembetulan")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
-                <form action={createDeedCorrection.bind(null, deed.id)} className="space-y-4">
+                <PopupForm action={createDeedCorrection.bind(null, deed.id)} className="space-y-4">
                   <div className="flex flex-wrap gap-2">
                     <label className="w-40">
                       <span className="mb-1 block text-xs text-muted-foreground">{tp("Nomor akta BA")}</span>
@@ -283,7 +273,7 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
                   <PopupSubmit>
                     {tp("Catat pembetulan")}
                   </PopupSubmit>
-                </form>
+                </PopupForm>
                 </Popup>
                 </div>
               )}

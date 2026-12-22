@@ -1,5 +1,6 @@
 "use server";
 
+import type { PopupFormState } from "@/components/popup/PopupForm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -216,7 +217,7 @@ export async function restorePayment(id: string) {
 }
 
 /** Catat uang masuk (DP / angsuran / pelunasan) -> kuitansi bernomor. */
-export async function recordPayment(paymentId: string, formData: FormData) {
+export async function recordPayment(paymentId: string, _prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
   const user = await requireUser();
   await assertPermission(user.id, PERMISSIONS.EDIT_FINANCE);
   const amount = parseMoney(formData.get("amount"));
@@ -228,9 +229,9 @@ export async function recordPayment(paymentId: string, formData: FormData) {
     select: { id: true, jobId: true, totalAmount: true, remainingAmount: true, recordStatus: true }
   });
   if (!payment) redirect("/payments");
-  if (!Number.isFinite(amount) || amount <= 0) redirect(`/payments/${paymentId}?err=amount`);
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "Isi jumlah pembayaran." };
   // Tidak boleh melebihi sisa tagihan (termasuk bila sudah lunas).
-  if (Number(payment.totalAmount) > 0 && amount > Number(payment.remainingAmount)) redirect(`/payments/${paymentId}?err=over`);
+  if (Number(payment.totalAmount) > 0 && amount > Number(payment.remainingAmount)) return { error: "Jumlah melebihi sisa tagihan. Ubah total tagihan dulu bila memang ada biaya tambahan." };
 
   await ensureInvoiceNumber(paymentId);
   const receipt = await recordReceipt({ paymentId, amount, paidAt, method, note, userId: user.id });

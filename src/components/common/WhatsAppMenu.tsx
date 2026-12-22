@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
@@ -19,10 +20,10 @@ export function WhatsAppMenu({ number, templates, editHref }: { number: string |
   const btn = "flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted";
   if (!number)
     return editHref ? (
-      <a href={editHref} className={btn} title={tp("Nomor HP klien belum diisi")}>
+      <Link href={editHref} scroll={false} className={btn} title={tp("Nomor HP klien belum diisi")}>
         <MessageCircle className="h-4 w-4" />
         {tp("Isi nomor HP")}
-      </a>
+      </Link>
     ) : null;
   return (
     <div ref={ref} className="relative">

@@ -81,6 +81,13 @@ const idOf = (el: HTMLElement) => {
   return id;
 };
 
+/**
+ * Panel dari server yang belum "dipegang" React (bagian dalam <Suspense> menyusul belakangan) tidak
+ * boleh disisipi lapisan: React akan menganggap isinya berbeda lalu menggambar ulang halaman, dan
+ * ketikan yang sudah diisi (mis. di halaman login) hilang.
+ */
+const hydrated = (el: HTMLElement) => Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
+
 export function LiquidSurfaces() {
   const enabled = useLiquidSupport();
   const frost = useFrost();
@@ -94,9 +101,15 @@ export function LiquidSurfaces() {
       return;
     }
     let raf = 0;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const giveUp = Date.now() + 5000;
     const scan = () => {
       raf = 0;
-      const found = Array.from(document.querySelectorAll<HTMLElement>(".surface")).filter((el) => !el.closest(".glass-preview"));
+      const all = Array.from(document.querySelectorAll<HTMLElement>(".surface")).filter((el) => !el.closest(".glass-preview"));
+      const waiting = Date.now() < giveUp && all.some((el) => !hydrated(el));
+      const found = waiting ? all.filter(hydrated) : all;
+      clearTimeout(retry);
+      if (waiting) retry = setTimeout(scan, 80);
       setEls((prev) => (prev.length === found.length && prev.every((e, i) => e === found[i]) ? prev : found));
     };
     scan();
@@ -111,6 +124,7 @@ export function LiquidSurfaces() {
     mo.observe(document.body, { childList: true, subtree: true });
     return () => {
       mo.disconnect();
+      clearTimeout(retry);
       if (raf) cancelAnimationFrame(raf);
     };
   }, [enabled]);

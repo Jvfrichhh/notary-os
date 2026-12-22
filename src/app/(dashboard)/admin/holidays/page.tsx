@@ -7,6 +7,7 @@ import { ConfirmButton } from "@/components/ui/ConfirmButton";
 import { formatDate } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import { Popup } from "@/components/popup/Popup";
+import { PopupForm } from "@/components/popup/PopupForm";
 import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { addHoliday, removeHoliday } from "@/app/(dashboard)/admin/holidays/actions";
@@ -36,14 +37,8 @@ export default async function HolidaysPage(props: Async<{ searchParams?: { err?:
       </div>
 
       <Card>
-        {searchParams?.ok && <p role="status" className="mb-2 text-xs text-status-on-track">{t("records.holidays.saved")}</p>}
-        {searchParams?.err === "invalid" && (
-          <p role="alert" className="mb-2 text-xs text-status-overdue">
-            {t("records.holidays.invalid")}
-          </p>
-        )}
         <Popup trigger={`+ ${t("records.common.add")}`} title={t("records.common.add")}>
-        <form action={addHoliday} className="space-y-4">
+        <PopupForm action={addHoliday} className="space-y-4">
           <label className="block">
             <span className="mb-1 block text-xs text-muted-foreground">{t("records.common.date")}</span>
             <input type="date" name="date" required className={`${field} w-full`} />
@@ -55,7 +50,7 @@ export default async function HolidaysPage(props: Async<{ searchParams?: { err?:
           <PopupSubmit>
             {t("records.common.add")}
           </PopupSubmit>
-        </form>
+        </PopupForm>
         </Popup>
       </Card>
 

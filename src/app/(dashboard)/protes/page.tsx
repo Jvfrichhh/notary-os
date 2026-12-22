@@ -7,6 +7,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
 import { Popup } from "@/components/popup/Popup";
+import { PopupForm } from "@/components/popup/PopupForm";
 import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { suggestRecordNumber, yearRange } from "@/lib/serviceRecordNumber";
 import { createProtes } from "@/app/(dashboard)/protes/actions";
@@ -54,7 +55,7 @@ export default async function ProtesPage(props: Async<{ searchParams?: { q?: str
         </div>
         {canEdit && (
           <Popup trigger={`+ ${t("records.protes.formTitle")}`} title={t("records.protes.formTitle")} className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
-            <form action={createProtes} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <PopupForm action={createProtes} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label>
                 <span className="mb-1 block text-xs text-muted-foreground">{t("records.protes.fNumber")}</span>
                 <input name="number" required maxLength={60} defaultValue={suggested} className={field} />
@@ -104,25 +105,10 @@ export default async function ProtesPage(props: Async<{ searchParams?: { q?: str
                 </PopupSubmit>
                 <p className="mt-2 text-xs text-muted-foreground">{t("records.common.immutable")}</p>
               </div>
-            </form>
+            </PopupForm>
           </Popup>
         )}
       </div>
-      {canEdit && (searchParams?.ok || searchParams?.err) && (
-        <div className="space-y-1">
-            {searchParams?.ok && <p className="text-xs text-status-on-track">{t("records.protes.saved")}</p>}
-            {searchParams?.err === "invalid" && (
-              <p role="alert" className="text-xs text-status-overdue">
-                {t("records.protes.invalid")}
-              </p>
-            )}
-            {searchParams?.err === "nomor" && (
-              <p role="alert" className="text-xs text-status-overdue">
-                {t("records.common.numberTaken")}
-              </p>
-            )}
-        </div>
-      )}
 
       <Card className="!p-0">
         <form className="border-b border-border p-4">

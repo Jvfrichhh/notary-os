@@ -13,6 +13,7 @@ import { cancelReceipt, recordPayment, refundPayment } from "@/app/(dashboard)/p
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
 import { Popup } from "@/components/popup/Popup";
+import { PopupForm } from "@/components/popup/PopupForm";
 import { PopupSubmit } from "@/components/popup/PopupSubmit";
 
 export const dynamic = "force-dynamic";
@@ -89,7 +90,7 @@ export default async function PaymentDetailPage(props: Async<{ params: { id: str
             {tp("Unduh Tagihan (Word)")}
           </a>
           {canEdit && (
-            <Link href={`/payments/${p.id}/edit`} className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">
+            <Link href={`/payments/${p.id}/edit`} scroll={false} className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">
               {tp("Ubah total / catatan")}
             </Link>
           )}
@@ -140,7 +141,7 @@ export default async function PaymentDetailPage(props: Async<{ params: { id: str
 
       {canEdit && remaining > 0 && p.status !== "REFUNDED" && (
         <Popup trigger={tp("+ Catat pembayaran masuk")} title={tp("Catat pembayaran masuk")}>
-          <form action={recordPayment.bind(null, p.id)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <PopupForm action={recordPayment.bind(null, p.id)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label>
               <span className="mb-1 block text-xs text-muted-foreground">{tp("Jumlah (Rp)")}</span>
               <input name="amount" inputMode="numeric" required defaultValue={String(remaining)} className={inputCls} />
@@ -167,7 +168,7 @@ export default async function PaymentDetailPage(props: Async<{ params: { id: str
               </PopupSubmit>
               <span className="ml-2 text-xs text-muted-foreground">{tp("Jumlah terisi sisa tagihan; ubah bila klien membayar sebagian.")}</span>
             </div>
-          </form>
+          </PopupForm>
         </Popup>
       )}
 

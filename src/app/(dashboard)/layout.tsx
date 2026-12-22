@@ -14,6 +14,7 @@ import { PageTransition } from "@/components/motion/PageTransition";
 import { TrashUndoBar } from "@/components/trash/TrashUndoBar";
 import { RouteModal } from "@/components/popup/RouteModal";
 import { Toaster } from "@/components/popup/Toaster";
+import { KeepInputs } from "@/components/popup/KeepInputs";
 import { RowLinks } from "@/components/popup/RowLinks";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BACKGROUND, isBackgroundPreset, userImageUrl } from "@/lib/userAppearance";
@@ -58,6 +59,7 @@ export default async function DashboardLayout({ children, modal }: { children: R
       <RouteModal>{modal}</RouteModal>
       <Toaster />
       <RowLinks />
+      <KeepInputs />
     </div>
   );
 }

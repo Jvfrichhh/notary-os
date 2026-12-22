@@ -10,6 +10,8 @@ import { formatDate } from "@/lib/format";
 import { getDocumentOptionsForDeed } from "@/lib/archiveDocuments";
 import { updateMinuta, archiveMinuta, restoreMinuta } from "@/app/(dashboard)/archive/actions";
 import { unwrapProps, type Async } from "@/lib/pageProps";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { getT } from "@/lib/i18n/server";
 export const dynamic = "force-dynamic";
 
@@ -71,8 +73,10 @@ export default async function MinutaDetailPage(props: Async<{ params: { id: stri
       </div>
 
       <Card>
-        <h2 className="mb-3 text-base font-bold text-foreground">{tp("Metadata")}</h2>
-        {canEdit ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-foreground">{tp("Metadata")}</h2>
+          {canEdit && (
+            <Popup trigger={tp("Ubah")} title={tp("Ubah minuta")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
           <form action={updateMinuta.bind(null, minuta.id)} className="space-y-4">
             <div>
               <label className="mb-1 block text-sm font-medium text-foreground">{tp("Dokumen (Document Vault)")}</label>
@@ -143,11 +147,13 @@ export default async function MinutaDetailPage(props: Async<{ params: { id: stri
               <label className="mb-1 block text-sm font-medium text-foreground">{tp("Catatan")}</label>
               <textarea name="notes" rows={3} defaultValue={minuta.notes ?? ""} className={fieldClass} />
             </div>
-            <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+            <PopupSubmit>
               {tp("Simpan Perubahan")}
-            </button>
+            </PopupSubmit>
           </form>
-        ) : (
+            </Popup>
+          )}
+        </div>
           <dl className="space-y-2 text-sm">
             <div>
               <dt className="text-xs text-muted-foreground">{tp("File")}</dt>
@@ -158,6 +164,18 @@ export default async function MinutaDetailPage(props: Async<{ params: { id: stri
                   </a>
                 ) : (
                   tp("Belum ada file")
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">{tp("Scan minuta bertanda tangan")}</dt>
+              <dd>
+                {minuta.signedDocumentId ? (
+                  <a href={`/api/documents/${minuta.signedDocumentId}/download`} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                    {tp("Buka scan bertanda tangan")}
+                  </a>
+                ) : (
+                  tp("Belum ada scan")
                 )}
               </dd>
             </div>
@@ -178,7 +196,6 @@ export default async function MinutaDetailPage(props: Async<{ params: { id: stri
               <dd className="text-foreground">{minuta.notes ?? "-"}</dd>
             </div>
           </dl>
-        )}
       </Card>
       {canEdit && (
         <Card>

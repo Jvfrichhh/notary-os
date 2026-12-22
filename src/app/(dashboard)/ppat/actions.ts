@@ -1,5 +1,6 @@
 "use server";
 
+import type { PopupFormState } from "@/components/popup/PopupForm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -47,17 +48,16 @@ function parse(f: FormData): Omit<PpatInput, "jobId" | "clientId"> | null {
   };
 }
 
-export async function createPpatDeed(formData: FormData) {
+export async function createPpatDeed(_prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
   const user = await requireUser();
   await assertPermission(user.id, PERMISSIONS.EDIT_REPERTORIUM);
   const jobId = txt(formData, "jobId", 40);
-  const back = `/ppat/new${jobId ? `?jobId=${jobId}&` : "?"}`;
   const data = parse(formData);
-  if (!data) redirect(`${back}err=required`);
+  if (!data) return { error: "Lengkapi tanggal, perbuatan hukum, dan kedua pihak." };
   let clientId: string | null = null;
   if (jobId) {
     const job = await prisma.job.findUnique({ where: { id: jobId }, select: { clientId: true } });
-    if (!job) redirect(`${back}err=job`);
+    if (!job) return { error: "Pekerjaan tidak ditemukan." };
     clientId = job.clientId;
   }
   const seqRaw = String(formData.get("sequence") ?? "").replace(/\D/g, "");
@@ -66,7 +66,7 @@ export async function createPpatDeed(formData: FormData) {
     id = (await registerPpatDeed({ ...data, jobId, clientId }, user.id, seqRaw ? Number(seqRaw) : undefined)).id;
   } catch (err) {
     console.error("[ppat] gagal mendaftarkan", err);
-    redirect(`${back}err=number`);
+    return { error: "Nomor akta sudah terdaftar atau gagal dibuat. Periksa nomor urut lalu coba lagi." };
   }
   revalidatePath("/ppat");
   revalidatePath("/compliance");
@@ -74,19 +74,20 @@ export async function createPpatDeed(formData: FormData) {
   redirect(`/ppat/${id}?ok=created`);
 }
 
-export async function updatePpatDeed(id: string, formData: FormData) {
+export async function updatePpatDeed(id: string, _prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
   const user = await requireUser();
   await assertPermission(user.id, PERMISSIONS.EDIT_REPERTORIUM);
   const data = parse(formData);
-  if (!data) redirect(`/ppat/${id}?err=required`);
+  if (!data) return { error: "Lengkapi tanggal, perbuatan hukum, dan kedua pihak." };
   const before = await prisma.ppatDeed.findUnique({ where: { id } });
   if (!before) redirect("/ppat");
   // Nomor & tahun tetap; tanggal boleh dikoreksi dalam tahun yang sama.
-  if (data.deedDate.getUTCFullYear() !== before.year) redirect(`/ppat/${id}?err=year`);
+  if (data.deedDate.getUTCFullYear() !== before.year) return { error: "Tanggal harus pada tahun yang sama dengan nomor akta." };
   await prisma.ppatDeed.update({ where: { id }, data });
   await writeAuditLog({ userId: user.id, action: "ppat_deed_updated", entityType: "PpatDeed", entityId: id, previousValue: before, newValue: data });
   revalidatePath("/ppat");
-  redirect(`/ppat/${id}?ok=updated`);
+  revalidatePath(`/ppat/${id}`);
+  return { ok: "Perubahan disimpan." };
 }
 
 export async function submitPpatToBpn(id: string, formData: FormData) {

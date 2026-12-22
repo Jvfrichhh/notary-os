@@ -174,7 +174,7 @@ export default async function ClientOccupationReportPage(props: Async<{ searchPa
                     <td data-label={tp("Terdaftar")} className="px-4 py-3 text-muted-foreground">{formatDateJakarta(c.createdAt)}</td>
                     <td data-label={tp("Pekerjaan di kantor")} className="px-4 py-3 text-muted-foreground">{c._count.jobs}</td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/clients/${c.id}/edit`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+                      <Link href={`/clients/${c.id}/edit`} scroll={false} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
                         <Pencil className="h-3.5 w-3.5" /> {tp("Ubah")}
                       </Link>
                     </td>

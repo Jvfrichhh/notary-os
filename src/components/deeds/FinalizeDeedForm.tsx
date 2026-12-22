@@ -67,7 +67,7 @@ export function FinalizeDeedForm({
         <h2 className="text-base font-bold text-foreground">{tp("Sahkan & Daftarkan")}</h2>
         <p className="text-xs text-muted-foreground">
           {ppat
-            ? tp("Setelah akta ditandatangani: sistem mendaftarkannya di Buku Daftar Akta PPAT (nomor urut tahun berjalan), menyimpan Lembar Pertama & Kedua (Word final), membuat tugas penyampaian ke Kantor Pertanahan (7 hari kerja), mengunci draft, dan menyelesaikan pekerjaan.")
+            ? tp("Setelah akta ditandatangani: sistem mendaftarkannya di Buku Daftar Akta PPAT (nomor urut tahun berjalan), menyimpan Lembar Pertama & Kedua (Word final), membuat tugas penyampaian ke Kantor Pertanahan (7 hari kerja), dan mengunci draft. Pekerjaan selesai setelah tahap terakhir di BPN.")
             : tp("Setelah akta ditandatangani: sistem mencatat Akta di Lemari Arsip, menempelkan Minuta & Salinan (Word final), mendaftarkannya ke Repertorium, mengunci draft ini, dan menyelesaikan pekerjaan bila semua draftnya sudah disahkan.")}
         </p>
       </div>

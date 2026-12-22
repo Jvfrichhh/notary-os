@@ -1,4 +1,6 @@
 import { PPAT_DEED_TYPES } from "@/lib/serviceOptions";
+import { PopupForm, type PopupFormState } from "@/components/popup/PopupForm";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { getT } from "@/lib/i18n/server";
 
 const cls = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30";
@@ -22,11 +24,11 @@ export interface PpatDefaults {
   notes?: string;
 }
 
-function F({ label, name, d, type = "text", wide, help, numeric }: { label: string; name: keyof PpatDefaults; d: PpatDefaults; type?: string; wide?: boolean; help?: string; numeric?: boolean }) {
+function F({ label, name, d, type = "text", wide, help, numeric, required }: { label: string; name: keyof PpatDefaults; d: PpatDefaults; type?: string; wide?: boolean; help?: string; numeric?: boolean; required?: boolean }) {
   return (
     <label className={wide ? "sm:col-span-2" : ""}>
       <span className="mb-1 block text-xs text-muted-foreground">{label}</span>
-      <input name={name} type={type} defaultValue={d[name] ?? ""} inputMode={numeric ? "numeric" : undefined} className={cls} />
+      <input name={name} type={type} required={required} defaultValue={d[name] ?? ""} inputMode={numeric ? "numeric" : undefined} className={cls} />
       {help && <span className="mt-0.5 block text-[11px] text-muted-foreground">{help}</span>}
     </label>
   );
@@ -40,7 +42,7 @@ export async function PpatForm({
   hidden,
   sequenceHint
 }: {
-  action: (fd: FormData) => Promise<void>;
+  action: (prev: PopupFormState, fd: FormData) => Promise<PopupFormState>;
   d: PpatDefaults;
   submitLabel: string;
   hidden?: Record<string, string>;
@@ -49,7 +51,7 @@ export async function PpatForm({
 }) {
   const { tp } = await getT();
   return (
-    <form action={action} className="space-y-5">
+    <PopupForm action={action} className="space-y-5">
       {Object.entries(hidden ?? {}).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
@@ -77,8 +79,8 @@ export async function PpatForm({
 
       <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold text-foreground">{tp("Para pihak")}</legend>
-        <F label={tp("Pihak yang mengalihkan / memberikan (nama, alamat)")} name="partyFrom" d={d} />
-        <F label={tp("Pihak yang menerima (nama, alamat)")} name="partyTo" d={d} />
+        <F label={tp("Pihak yang mengalihkan / memberikan (nama, alamat)")} name="partyFrom" d={d} required />
+        <F label={tp("Pihak yang menerima (nama, alamat)")} name="partyTo" d={d} required />
       </fieldset>
 
       <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-4">
@@ -105,9 +107,7 @@ export async function PpatForm({
         <textarea name="notes" rows={2} defaultValue={d.notes ?? ""} className={cls} />
       </label>
 
-      <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
-        {submitLabel}
-      </button>
-    </form>
+      <PopupSubmit>{tp(submitLabel)}</PopupSubmit>
+    </PopupForm>
   );
 }

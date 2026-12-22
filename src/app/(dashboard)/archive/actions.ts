@@ -1,5 +1,6 @@
 "use server";
 
+import type { PopupFormState } from "@/components/popup/PopupForm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -501,7 +502,7 @@ export async function restoreKutipan(id: string) {
 // berita acaranya. Catatan tidak bisa dihapus.
 // ---------------------------------------------------------------------------
 
-export async function createDeedCorrection(deedId: string, formData: FormData) {
+export async function createDeedCorrection(deedId: string, _prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
   const user = await requireUser();
   await assertPermission(user.id, EDIT_ARCHIVE);
   const back = `/archive/deed/${deedId}`;
@@ -509,19 +510,19 @@ export async function createDeedCorrection(deedId: string, formData: FormData) {
   const baDate = String(formData.get("baDate") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   if (!baNumber || baNumber.length > 60 || !/^\d{4}-\d{2}-\d{2}$/.test(baDate) || description.length < 10 || description.length > 2000) {
-    redirect(`${back}?pembetulan=invalid#pembetulan`);
+    return { error: "Isi nomor, tanggal, dan uraian pembetulan (minimal 10 huruf)." };
   }
   const deed = await prisma.deed.findUnique({ where: { id: deedId }, select: { id: true, deedDate: true } });
   if (!deed) redirect("/archive");
   const date = new Date(`${baDate}T00:00:00.000Z`);
   // Berita acara dibuat setelah aktanya: tanggalnya tidak boleh mendahului tanggal akta.
   if (date.getTime() < new Date(deed!.deedDate.toISOString().slice(0, 10) + "T00:00:00.000Z").getTime()) {
-    redirect(`${back}?pembetulan=tanggal#pembetulan`);
+    return { error: "Tanggal berita acara tidak boleh sebelum tanggal akta." };
   }
   const row = await prisma.deedCorrection.create({ data: { deedId, baNumber, baDate: date, description, createdById: user.id } });
   await writeAuditLog({ userId: user.id, action: "deed_correction_recorded", entityType: "Deed", entityId: deedId, newValue: { correctionId: row.id, baNumber, baDate, description } });
   revalidatePath(back);
-  redirect(`${back}?pembetulan=ok#pembetulan`);
+  return { ok: "Pembetulan dicatat." };
 }
 
 export async function markDeedCorrectionDelivered(correctionId: string) {

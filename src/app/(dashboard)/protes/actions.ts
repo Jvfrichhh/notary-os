@@ -1,7 +1,7 @@
 "use server";
 
+import type { PopupFormState } from "@/components/popup/PopupForm";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
@@ -11,7 +11,7 @@ const INSTRUMENTS = ["Wesel", "Cek", "Surat Sanggup"];
 const REASONS = ["Non-akseptasi", "Non-pembayaran"];
 
 /** Catat protes baru di Buku Daftar Protes. Catatan tidak bisa dihapus; nomor tidak bisa diubah. */
-export async function createProtes(formData: FormData) {
+export async function createProtes(_prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
   const user = await requireUser();
   await assertPermission(user.id, PERMISSIONS.EDIT_REPERTORIUM);
   const get = (k: string) => String(formData.get(k) ?? "").trim();
@@ -31,9 +31,9 @@ export async function createProtes(formData: FormData) {
     !INSTRUMENTS.includes(instrumentType) ||
     !REASONS.includes(reason)
   ) {
-    redirect("/protes?err=invalid#catat");
+    return { error: "Lengkapi nomor, tanggal, pemohon, pihak yang diprotes, jenis surat, dan alasan." };
   }
-  if (await prisma.protes.findUnique({ where: { number }, select: { id: true } })) redirect("/protes?err=nomor#catat");
+  if (await prisma.protes.findUnique({ where: { number }, select: { id: true } })) return { error: "Nomor ini sudah dipakai. Ganti nomornya." };
   const row = await prisma.protes.create({
     data: {
       number,
@@ -50,5 +50,5 @@ export async function createProtes(formData: FormData) {
   });
   await writeAuditLog({ userId: user.id, action: "protes_created", entityType: "Protes", entityId: row.id, newValue: { number, date, instrumentType, reason } });
   revalidatePath("/protes");
-  redirect("/protes?ok=1");
+  return { ok: "Protes dicatat." };
 }

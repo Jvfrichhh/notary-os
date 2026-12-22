@@ -8,9 +8,11 @@ import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PpatForm } from "@/components/ppat/PpatForm";
 import { submitPpatToBpn, updatePpatDeed } from "@/app/(dashboard)/ppat/actions";
-import { classifyDeadline, formatDate, getJakartaToday, toDateInput } from "@/lib/format";
+import { classifyDeadline, formatCurrency, formatDate, getJakartaToday, toDateInput } from "@/lib/format";
 import { isSkmht, ppatDuty, loadHolidays } from "@/lib/ppat";
 import { unwrapProps, type Async } from "@/lib/pageProps";
+import { Popup } from "@/components/popup/Popup";
+import { Facts } from "@/components/ui/Facts";
 import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +22,10 @@ const OK: Record<string, string> = {
   updated: "Perubahan disimpan.",
   bpn: "Ditandai sudah disampaikan; tugas terkait selesai."
 };
-const ERR: Record<string, string> = { required: "Lengkapi tanggal, perbuatan hukum, dan kedua pihak.", year: "Tanggal harus pada tahun yang sama dengan nomor akta." };
 
 const str = (v: { toString(): string } | null) => (v == null ? "" : v.toString().replace(/\.00$/, ""));
 
-export default async function PpatDetailPage(props: Async<{ params: { id: string }; searchParams: { ok?: string; err?: string } }>) {
+export default async function PpatDetailPage(props: Async<{ params: { id: string }; searchParams: { ok?: string } }>) {
   const { tp } = await getT();
   const { params, searchParams } = await unwrapProps(props);
   const user = await requirePermission(PERMISSIONS.VIEW_REPERTORIUM);
@@ -62,12 +63,6 @@ export default async function PpatDetailPage(props: Async<{ params: { id: string
       {searchParams.ok && OK[searchParams.ok] && (
         <div className="rounded-md border border-status-on-track/40 bg-status-on-track/10 px-3 py-2 text-sm">{OK[searchParams.ok]}</div>
       )}
-      {searchParams.err && ERR[searchParams.err] && (
-        <div role="alert" className="rounded-md border border-status-overdue/40 bg-status-overdue/10 px-3 py-2 text-sm">
-          {ERR[searchParams.err]}
-        </div>
-      )}
-
       <Card>
         <h2 className="mb-1 text-base font-bold text-foreground">{duty.title}</h2>
         <p className="mb-3 text-xs text-muted-foreground">{tp("Dasar:")} {duty.basis}{tp(". Hari kerja dihitung Senin–Jumat; periksa hari libur nasional.")}</p>
@@ -91,8 +86,10 @@ export default async function PpatDetailPage(props: Async<{ params: { id: string
       </Card>
 
       <Card>
-        <h2 className="mb-3 text-base font-bold text-foreground">{tp("Data akta")}</h2>
-        {canEdit ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-foreground">{tp("Data akta")}</h2>
+          {canEdit && (
+            <Popup trigger={tp("Ubah")} title={tp("Ubah data akta")} wide className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
           <PpatForm
             action={updatePpatDeed.bind(null, d.id)}
             submitLabel="Simpan perubahan"
@@ -115,18 +112,25 @@ export default async function PpatDetailPage(props: Async<{ params: { id: string
               notes: d.notes ?? ""
             }}
           />
-        ) : (
-          <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-muted-foreground">{tp("Pihak yang mengalihkan")}</dt>
-              <dd>{d.partyFrom}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">{tp("Pihak yang menerima")}</dt>
-              <dd>{d.partyTo}</dd>
-            </div>
-          </dl>
-        )}
+            </Popup>
+          )}
+        </div>
+        <Facts
+          items={[
+            { label: tp("Pihak yang mengalihkan"), value: d.partyFrom },
+            { label: tp("Pihak yang menerima"), value: d.partyTo },
+            { label: tp("Jenis & nomor hak"), value: d.rightType },
+            { label: tp("Letak tanah"), value: d.location },
+            { label: tp("Luas tanah (m²)"), value: d.landArea },
+            { label: tp("Luas bangunan (m²)"), value: d.buildingArea },
+            { label: tp("Nilai transaksi (Rp)"), value: d.transactionValue && formatCurrency(d.transactionValue) },
+            { label: tp("NJOP (Rp)"), value: d.njopValue && formatCurrency(d.njopValue) },
+            { label: tp("NOP PBB"), value: d.nop, wide: true },
+            { label: "SSP PPh", value: [d.sspAmount && formatCurrency(d.sspAmount), d.sspDate && formatDate(d.sspDate)].filter(Boolean).join(" · ") },
+            { label: "SSPD BPHTB", value: [d.sspdAmount && formatCurrency(d.sspdAmount), d.sspdDate && formatDate(d.sspdDate)].filter(Boolean).join(" · ") },
+            { label: tp("Catatan"), value: d.notes, wide: true }
+          ]}
+        />
       </Card>
     </div>
   );

@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { formatDate } from "@/lib/format";
 import { updateRepertorium, archiveRepertorium, restoreRepertorium } from "@/app/(dashboard)/notary-record/actions";
 import { unwrapProps, type Async } from "@/lib/pageProps";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -72,8 +74,10 @@ export default async function RepertoriumDetailPage(props: Async<{ params: { id:
       </div>
 
       <Card>
-        <h2 className="mb-3 text-base font-bold text-foreground">{tp("Metadata")}</h2>
-        {canEdit ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-foreground">{tp("Metadata")}</h2>
+          {canEdit && (
+            <Popup trigger={tp("Ubah")} title={tp("Ubah repertorium")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
           <form action={updateAction} className="space-y-4">
             <div>
               <label className="mb-1 block text-sm font-medium text-foreground">{tp("Nama Penghadap")}</label>
@@ -83,11 +87,13 @@ export default async function RepertoriumDetailPage(props: Async<{ params: { id:
               <label className="mb-1 block text-sm font-medium text-foreground">{tp("Keterangan")}</label>
               <textarea name="description" rows={3} defaultValue={entry.description ?? ""} className={fieldClass} />
             </div>
-            <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+            <PopupSubmit>
               {tp("Simpan Perubahan")}
-            </button>
+            </PopupSubmit>
           </form>
-        ) : (
+            </Popup>
+          )}
+        </div>
           <dl className="space-y-2 text-sm">
             <div>
               <dt className="text-xs text-muted-foreground">{tp("Nama Penghadap")}</dt>
@@ -98,7 +104,6 @@ export default async function RepertoriumDetailPage(props: Async<{ params: { id:
               <dd className="text-foreground">{entry.description ?? "-"}</dd>
             </div>
           </dl>
-        )}
       </Card>
       {canEdit && (
         <Card>

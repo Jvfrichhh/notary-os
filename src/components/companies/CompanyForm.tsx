@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { Plus, X } from "lucide-react";
 import { saveCompany, type CompanyFormState } from "@/app/(dashboard)/companies/actions";
+import { usePopup } from "@/components/popup/DialogShell";
+import { toast } from "@/components/popup/toast";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
 
 export interface CompanyFormValues {
@@ -46,6 +48,12 @@ const fmt = (s: string) => {
 export function CompanyForm({ initial, clients, linkJobId }: { initial: CompanyFormValues; clients: { id: string; name: string }[]; linkJobId?: string }) {
   const tp = usePhrase();
   const [state, action] = useFormState(saveCompany.bind(null, initial.id ?? null), {} as CompanyFormState);
+  const popup = usePopup();
+  useEffect(() => {
+    if (!state.ok || !popup) return;
+    toast(tp(state.ok));
+    popup.close();
+  }, [state, popup, tp]);
   const [holders, setHolders] = useState(initial.pemegangSaham.length ? initial.pemegangSaham : [{ nama: "", jumlah: "" }]);
   const [officers, setOfficers] = useState(initial.pengurus.length ? initial.pengurus : [{ jabatan: "Direktur", nama: "" }]);
   const [nominal, setNominal] = useState(initial.nilaiNominal);

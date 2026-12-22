@@ -84,7 +84,7 @@ export default async function LegalisasiDetailPage(props: Async<{ params: { id: 
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           {(await isNotary(user.id)) && <TrashButton type="legalisasi" id={record.id} />}
-          <Link href={`/legalisasi/${record.id}/edit`} className="rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
+          <Link href={`/legalisasi/${record.id}/edit`} scroll={false} className="rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
             {tp("Edit")}
           </Link>
           {record.recordStatus === "ACTIVE" ? (

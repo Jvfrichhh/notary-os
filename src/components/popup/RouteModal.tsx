@@ -7,7 +7,7 @@ import { toast } from "@/components/popup/toast";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
 
 /**
- * Menampilkan halaman ".../new" sebagai pop up di atas halaman yang sedang dibuka. Rute yang
+ * Menampilkan halaman ".../new" dan ".../edit" sebagai pop up di atas halaman yang sedang dibuka. Rute yang
  * dicegat ada di app/(dashboard)/@modal/(.)*; membuka alamatnya langsung (muat ulang, tautan
  * dibagikan) tetap menampilkan halaman penuh seperti biasa.
  */
@@ -42,7 +42,7 @@ export function RouteModal({ children }: { children: React.ReactNode }) {
   return (
     <DialogShell
       key={pathname}
-      label={tp("Tambah data")}
+      label={pathname.endsWith("/edit") ? tp("Ubah data") : tp("Tambah data")}
       wide={/^\/(ppat|companies)\//.test(pathname)}
       onSubmitted={() => {
         submitted.current = true;

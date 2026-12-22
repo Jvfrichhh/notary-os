@@ -8,6 +8,8 @@ import { formatDate } from "@/lib/format";
 import { getDocumentOptionsForDeed } from "@/lib/archiveDocuments";
 import { updateDerivativeDocument, archiveSalinan, restoreSalinan } from "@/app/(dashboard)/archive/actions";
 import { unwrapProps, type Async } from "@/lib/pageProps";
+import { Popup } from "@/components/popup/Popup";
+import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -60,8 +62,10 @@ export default async function SalinanDetailPage(props: Async<{ params: { id: str
       </div>
 
       <Card>
-        <h2 className="mb-3 text-base font-bold text-foreground">{tp("Dokumen")}</h2>
-        {canEdit ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-foreground">{tp("Dokumen")}</h2>
+          {canEdit && (
+            <Popup trigger={tp("Ubah")} title={tp("Pilih file")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
           <form action={updateDerivativeDocument.bind(null, "salinan", salinan.id)} className="space-y-3">
             <select name="documentId" defaultValue={salinan.documentId ?? ""} className={fieldClass}>
               <option value="">{tp("— Belum ada file terkait —")}</option>
@@ -71,26 +75,19 @@ export default async function SalinanDetailPage(props: Async<{ params: { id: str
                 </option>
               ))}
             </select>
-            <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
+            <PopupSubmit>
               {tp("Simpan")}
-            </button>
+            </PopupSubmit>
           </form>
-        ) : salinan.document ? (
+            </Popup>
+          )}
+        </div>
+        {salinan.document ? (
           <a href={`/api/documents/${salinan.document.id}/download`} target="_blank" rel="noreferrer" className="break-all text-sm text-primary hover:underline">
             {salinan.document.fileName}
           </a>
         ) : (
           <p className="text-sm text-muted-foreground">{tp("Belum ada file.")}</p>
-        )}
-        {canEdit && salinan.document && (
-          <a
-            href={`/api/documents/${salinan.document.id}/download`}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 inline-block text-xs font-medium text-primary hover:underline"
-          >
-            {tp("Buka file saat ini")}
-          </a>
         )}
       </Card>
 

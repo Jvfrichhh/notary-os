@@ -42,7 +42,7 @@ export default async function EditPaymentPage(props: Async<{ params: { id: strin
             paymentMethod: payment.paymentMethod,
             notes: payment.notes
           }}
-          cancelHref="/payments"
+          cancelHref={`/payments/${payment.id}`}
         />
       </Card>
     </div>

@@ -104,7 +104,7 @@ export default async function WasiatDetailPage(props: Async<{ params: { id: stri
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           <TrashButton type="wasiat" id={record.id} />
-          <Link href={`/wasiat/${record.id}/edit`} className="rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
+          <Link href={`/wasiat/${record.id}/edit`} scroll={false} className="rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
             {tp("Edit")}
           </Link>
           {record.recordStatus === "ACTIVE" ? (

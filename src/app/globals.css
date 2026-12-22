@@ -604,6 +604,18 @@ html[data-skin="glass"] .glass-bg[data-bg="senja"] { --tint1: #fdba74; --tint2: 
 html[data-skin="glass"].dark .glass-bg[data-bg="senja"] { --tint1: #7c2d12; --tint2: #831843; --tint3: #78350f; --tint4: #881337; --gb-orb-a: #fb923c; --gb-orb-b: #be123c; --gb-orb-c: #3f0d1c; --gb-orb2-a: #fcd34d; --gb-orb2-b: #b45309; --gb-ring: rgba(253, 186, 116, 0.38); --gb-band: rgba(251, 146, 60, 0.18); --gb-line: rgba(253, 186, 116, 0.06); }
 html[data-skin="glass"] .glass-bg[data-bg="laut"] { --tint1: #93c5fd; --tint2: #7dd3fc; --tint3: #a5b4fc; --tint4: #bae6fd; --gb-orb-a: #e0f2fe; --gb-orb-b: #38bdf8; --gb-orb-c: #1d4ed8; --gb-orb2-a: #bfdbfe; --gb-orb2-b: #3b82f6; --gb-ring: rgba(37, 99, 235, 0.4); --gb-band: rgba(56, 189, 248, 0.22); --gb-line: rgba(29, 78, 216, 0.07); }
 html[data-skin="glass"].dark .glass-bg[data-bg="laut"] { --tint1: #0c4a6e; --tint2: #1e3a8a; --tint3: #312e81; --tint4: #075985; --gb-orb-a: #38bdf8; --gb-orb-b: #1d4ed8; --gb-orb-c: #0b1640; --gb-orb2-a: #93c5fd; --gb-orb2-b: #1e40af; --gb-ring: rgba(147, 197, 253, 0.38); --gb-band: rgba(56, 189, 248, 0.18); --gb-line: rgba(147, 197, 253, 0.06); }
+/* Aurora Malam: langit + aurora + bukit (public/brand/bg, dibuat sendiri). Warna dasar tampil selagi gambar dimuat. */
+html[data-skin="glass"] .glass-bg[data-bg="malam"] { background: linear-gradient(#dcefee, #eef8f3 50%, #b9dccb); }
+html[data-skin="glass"].dark .glass-bg[data-bg="malam"] { background: linear-gradient(#020a10, #041d1c 55%, #04160f); }
+html[data-skin="glass"] .glass-bg > .gb-scene { inset: 0; background: url("/brand/bg/malam-terang-1.webp") center bottom / cover; }
+html[data-skin="glass"].dark .glass-bg > .gb-scene { background-image: url("/brand/bg/malam-1.webp"); }
+@media (max-width: 767px) {
+  html[data-skin="glass"] .glass-bg > .gb-scene { background-image: url("/brand/bg/malam-terang-1-s.webp"); }
+  html[data-skin="glass"].dark .glass-bg > .gb-scene { background-image: url("/brand/bg/malam-1-s.webp"); }
+}
+/* Aurora paling terang di tengah layar: tulisan sekunder dibuat lebih kontras supaya tetap terbaca. */
+html[data-skin="glass"].dark:has(.glass-bg[data-bg="malam"]) { --muted-foreground: 190 206 199; }
+html[data-skin="glass"]:not(.dark):has(.glass-bg[data-bg="malam"]) { --muted-foreground: 62 80 73; }
 /* Polos: hanya cahaya warna lembut, tanpa bentuk. */
 html[data-skin="glass"] .glass-bg[data-bg="polos"] > b { display: none; }
 /* Foto sendiri: gambar menutupi layar + selubung tipis supaya teks tetap terbaca. */

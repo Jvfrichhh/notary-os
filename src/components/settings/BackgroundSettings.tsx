@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { Check, ImagePlus, Trash2 } from "lucide-react";
 import { removeBackgroundImage, saveBackgroundImage, setBackgroundPreset } from "@/app/(dashboard)/settings/actions";
 import { resizeToJpeg } from "@/lib/resizeImage";
-import { BACKGROUND_PRESETS, type BackgroundPreset } from "@/lib/userAppearance";
+import { BACKGROUND_PRESETS, DEFAULT_BACKGROUND, type BackgroundPreset } from "@/lib/userAppearance";
 import { useT } from "@/components/i18n/LocaleProvider";
 
 /** Gambar mini tiap latar bawaan (sekadar gambaran warnanya). */
 const SWATCH: Record<(typeof BACKGROUND_PRESETS)[number], string> = {
+  malam: "url(/brand/bg/malam-1-t.webp) center / cover, #04201d",
   nexora: "radial-gradient(circle at 78% 30%, #10b981 0 22%, transparent 23%), radial-gradient(circle at 20% 20%, #0f6b4b, transparent 60%), linear-gradient(135deg, #06100d, #0b2a20)",
   aurora: "radial-gradient(circle at 75% 30%, #22d3ee 0 20%, transparent 21%), radial-gradient(circle at 25% 25%, #1e3a8a, transparent 60%), radial-gradient(circle at 70% 85%, #4c1d95, transparent 60%), linear-gradient(135deg, #05101a, #0b1d2a)",
   senja: "radial-gradient(circle at 76% 32%, #fb923c 0 20%, transparent 21%), radial-gradient(circle at 20% 25%, #831843, transparent 60%), radial-gradient(circle at 70% 85%, #78350f, transparent 60%), linear-gradient(135deg, #160a0a, #2a1410)",
@@ -66,7 +67,7 @@ export function BackgroundSettings({ preset, photoUrl }: { preset: BackgroundPre
       setMsg(res);
       if (res.ok) {
         setPhoto(null);
-        if (current === "foto") setCurrent("nexora");
+        if (current === "foto") setCurrent(DEFAULT_BACKGROUND);
         router.refresh();
       }
     });
@@ -78,7 +79,7 @@ export function BackgroundSettings({ preset, photoUrl }: { preset: BackgroundPre
   return (
     <div>
       <p className="mb-2 text-sm font-medium text-foreground">{t("settings.background")}</p>
-      <div role="radiogroup" aria-label={t("settings.background")} className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+      <div role="radiogroup" aria-label={t("settings.background")} className="grid grid-cols-3 gap-3 sm:grid-cols-7">
         {BACKGROUND_PRESETS.map((p) => (
           <button key={p} type="button" role="radio" aria-checked={current === p} disabled={pending} onClick={() => choose(p)} className="text-left">
             <span className={`block ${tile(current === p)}`} style={{ background: SWATCH[p] }}>

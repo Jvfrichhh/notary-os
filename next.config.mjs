@@ -30,7 +30,11 @@ const nextConfig = {
     serverActions: { bodySizeLimit: "10mb" }
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Gambar latar tidak berubah (versi ada di nama file): simpan di browser setahun.
+      { source: "/brand/bg/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }
+    ];
   }
 };
 

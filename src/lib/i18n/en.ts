@@ -116,7 +116,7 @@ export const en: Dict = {
     penggantiSave: "Save",
     penggantiSaved: "Substitute Notary saved.",
     penggantiInvalid: "Fill in the name and leave dates (end can't be before start).",
-    bg: {nexora: "Nexora green", aurora: "Aurora", senja: "Dusk", laut: "Ocean", polos: "Plain", foto: "Your photo"},
+    bg: {malam: "Night aurora", nexora: "Nexora green", aurora: "Aurora", senja: "Dusk", laut: "Ocean", polos: "Plain", foto: "Your photo"},
     saving: "Saving...",
     uploadPhoto: "Upload photo",
     changePhoto: "Change photo",

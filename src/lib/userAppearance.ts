@@ -1,9 +1,9 @@
 /**
  * Tampilan pribadi pengguna (foto profil & latar). Modul data murni: dipakai server & klien.
  */
-export const BACKGROUND_PRESETS = ["nexora", "aurora", "senja", "laut", "polos"] as const;
+export const BACKGROUND_PRESETS = ["malam", "nexora", "aurora", "senja", "laut", "polos"] as const;
 export type BackgroundPreset = (typeof BACKGROUND_PRESETS)[number] | "foto";
-export const DEFAULT_BACKGROUND: BackgroundPreset = "nexora";
+export const DEFAULT_BACKGROUND: Exclude<BackgroundPreset, "foto"> = "malam";
 
 export const isBackgroundPreset = (v: unknown): v is BackgroundPreset =>
   v === "foto" || (typeof v === "string" && (BACKGROUND_PRESETS as readonly string[]).includes(v));

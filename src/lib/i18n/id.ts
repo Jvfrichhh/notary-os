@@ -123,7 +123,7 @@ export const id = {
     penggantiSave: "Simpan",
     penggantiSaved: "Notaris Pengganti tersimpan.",
     penggantiInvalid: "Lengkapi nama dan tanggal cuti (sampai tidak boleh sebelum mulai).",
-    bg: {nexora: "Hijau Nexora", aurora: "Aurora", senja: "Senja", laut: "Laut", polos: "Polos", foto: "Foto sendiri"},
+    bg: {malam: "Aurora Malam", nexora: "Hijau Nexora", aurora: "Aurora", senja: "Senja", laut: "Laut", polos: "Polos", foto: "Foto sendiri"},
     saving: "Menyimpan...",
     uploadPhoto: "Unggah foto",
     changePhoto: "Ganti foto",

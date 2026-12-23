@@ -3,7 +3,7 @@ import { TopBar } from "@/components/layout/TopBar";
 import { SessionWatcher } from "@/components/layout/SessionWatcher";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
-import { SIDEBAR_COOKIE } from "@/lib/theme";
+import { SIDEBAR_COOKIE, SIDEBAR_FULL } from "@/lib/theme";
 import { NavigationProgress } from "@/components/motion/NavigationProgress";
 import { WELCOME_PENDING_SCRIPT, WelcomeOverlay } from "@/components/motion/WelcomeOverlay";
 import { requireUser } from "@/lib/session";
@@ -32,7 +32,7 @@ export default async function DashboardLayout({ children, modal }: { children: R
   const bgPreset = isBackgroundPreset(look?.backgroundPreset) ? look!.backgroundPreset : DEFAULT_BACKGROUND;
   const bgImage = bgPreset === "foto" && look?.backgroundKey ? userImageUrl("background", look.appearanceVersion) : null;
 
-  const mini = (await cookies()).get(SIDEBAR_COOKIE)?.value === "mini";
+  const mini = (await cookies()).get(SIDEBAR_COOKIE)?.value !== SIDEBAR_FULL;
 
   // Permission diambil SEKALI di sini (satu query) lalu dipakai untuk
   // menyaring menu. Komponen Sidebar menerima hasil yang sudah bersih,

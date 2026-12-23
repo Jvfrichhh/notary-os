@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { SIDEBAR_COOKIE } from "@/lib/theme";
+import { SIDEBAR_COOKIE, SIDEBAR_FULL } from "@/lib/theme";
 import { SIDE_SETTLED } from "@/components/skin/LiquidSurfaces";
 import { OPEN_SEARCH_EVENT } from "./TopBarSearch";
 import { useT } from "@/components/i18n/LocaleProvider";
@@ -101,7 +101,7 @@ interface SidebarProps {
  * Layar lebar: sidebar tetap di kiri, bisa dikecilkan menjadi ikon saja (tombol panah / Ctrl+B). Layar kecil (HP/tablet): tombol menu di
  * kiri atas membuka laci menu; laci tertutup otomatis saat berpindah halaman.
  */
-export function Sidebar({ sections, defaultMini = false }: SidebarProps) {
+export function Sidebar({ sections, defaultMini = true }: SidebarProps) {
   const pathname = usePathname();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -281,7 +281,7 @@ function DesktopSidebar({ sections, pathname, defaultMini }: { sections: NavSect
     }, 460);
     setTip((x) => ({ ...x, show: false }));
     setMini((m) => {
-      document.cookie = `${SIDEBAR_COOKIE}=${m ? "full" : "mini"};path=/;max-age=31536000;SameSite=Lax${window.location.protocol === "https:" ? ";Secure" : ""}`;
+      document.cookie = `${SIDEBAR_COOKIE}=${m ? SIDEBAR_FULL : "mini"};path=/;max-age=31536000;SameSite=Lax${window.location.protocol === "https:" ? ";Secure" : ""}`;
       return !m;
     });
   }, []);

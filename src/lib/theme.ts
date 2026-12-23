@@ -32,8 +32,12 @@ export const isThemePref = (v: unknown): v is ThemePref => v === "dark" || v ===
  * Diterapkan sebagai variabel CSS --frost (0-1) di <html>.
  */
 export const GLASS_KEY = "nexora:glass";
-/** Sidebar layar lebar: "mini" = hanya ikon. Cookie supaya server langsung merender lebar yang benar. */
+/**
+ * Sidebar layar lebar: bawaannya kecil (hanya ikon). Bila dilebarkan, cookie menyimpan versi aplikasi
+ * saat itu, jadi setiap ada pembaruan sidebar kembali kecil. Cookie supaya server langsung merender lebar yang benar.
+ */
 export const SIDEBAR_COOKIE = "nexora-sidebar";
+export const SIDEBAR_FULL = `full.${process.env.APP_VERSION ?? "dev"}`;
 export const GLASS_COOKIE = "nexora-glass";
 export const DEFAULT_GLASS = 35;
 /** Nilai lama (clear/regular/solid) dari versi sebelumnya tetap dikenali. */

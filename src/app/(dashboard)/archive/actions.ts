@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { writeAuditLog } from "@/lib/audit";
+import { fromDateInput, officialDateError } from "@/lib/format";
+import { COURT_ORDER, ISSUE_BASIS } from "@/lib/archiveBasis";
 import { canonicalDeedNumber } from "@/lib/deeds/numbering";
 
 // Seluruh domain Lemari Arsip (Deed/Minuta/Salinan/Grosse/Kutipan) dipagari
@@ -56,6 +58,9 @@ export async function createDeed(_prevState: ArchiveFormState, formData: FormDat
 
   if (!parsed.success) return { errors: parsed.error.flatten().fieldErrors };
   const data = parsed.data;
+
+  const dateError = officialDateError(data.deedDate);
+  if (dateError) return { errors: { deedDate: [dateError] } };
 
   // Nomor akta berulang tiap bulan: disimpan baku "nomor/MM/YYYY" (sama dengan akta dari draft),
   // jadi nomor 15 bulan Desember dan nomor 15 bulan Januari tidak bentrok.
@@ -315,11 +320,10 @@ export async function createSalinan(_prevState: ArchiveFormState, formData: Form
     return { formError: e instanceof Error ? e.message : "Dokumen tidak valid." };
   }
 
-  const recipient = String(formData.get("recipient") ?? "").trim().slice(0, 200) || null;
-  const issuedRaw = String(formData.get("issuedAt") ?? "").trim();
-  const issuedAt = /^\d{4}-\d{2}-\d{2}$/.test(issuedRaw) ? new Date(`${issuedRaw}T00:00:00.000Z`) : null;
+  const issue = issueFromForm(formData);
+  if ("error" in issue) return { formError: issue.error };
   const salinan = await prisma.salinan.create({
-    data: { deedId: parsed.data.deedId, jobId: deed.jobId, documentId, createdBy: user.id, recipient, issuedAt }
+    data: { deedId: parsed.data.deedId, jobId: deed.jobId, documentId, createdBy: user.id, ...issue }
   });
 
   await writeAuditLog({ userId: user.id, action: "salinan_created", entityType: "Salinan", entityId: salinan.id });
@@ -348,8 +352,14 @@ export async function createGrosse(_prevState: ArchiveFormState, formData: FormD
     return { formError: e instanceof Error ? e.message : "Dokumen tidak valid." };
   }
 
+  const issue = issueFromForm(formData);
+  if ("error" in issue) return { formError: issue.error };
+  // Grosse kedua dan seterusnya hanya dengan penetapan pengadilan (UUJN Pasal 55 ayat 7).
+  if (issue.basis !== COURT_ORDER && (await prisma.grosse.count({ where: { deedId: parsed.data.deedId, recordStatus: { not: "TRASHED" } } })) > 0) {
+    return { formError: "Akta ini sudah punya grosse. Grosse kedua hanya boleh dengan penetapan pengadilan; pilih dasar itu bila penetapannya sudah ada." };
+  }
   const grosse = await prisma.grosse.create({
-    data: { deedId: parsed.data.deedId, jobId: deed.jobId, documentId }
+    data: { deedId: parsed.data.deedId, jobId: deed.jobId, documentId, ...issue }
   });
 
   await writeAuditLog({ userId: user.id, action: "grosse_created", entityType: "Grosse", entityId: grosse.id });
@@ -378,14 +388,45 @@ export async function createKutipan(_prevState: ArchiveFormState, formData: Form
     return { formError: e instanceof Error ? e.message : "Dokumen tidak valid." };
   }
 
+  const issue = issueFromForm(formData);
+  if ("error" in issue) return { formError: issue.error };
   const kutipan = await prisma.kutipan.create({
-    data: { deedId: parsed.data.deedId, jobId: deed.jobId, documentId }
+    data: { deedId: parsed.data.deedId, jobId: deed.jobId, documentId, ...issue }
   });
 
   await writeAuditLog({ userId: user.id, action: "kutipan_created", entityType: "Kutipan", entityId: kutipan.id });
   revalidatePath("/archive");
   revalidatePath(`/archive/deed/${parsed.data.deedId}`);
   redirect(`/archive/kutipan/${kutipan.id}`);
+}
+
+/** Kepada siapa, kapan, dan atas dasar apa (UUJN Pasal 54). */
+function issueFromForm(formData: FormData): { recipient: string | null; issuedAt: Date | null; basis: string | null } | { error: string } {
+  const raw = String(formData.get("issuedAt") ?? "").trim();
+  const dateError = raw ? officialDateError(raw, "Tanggal diberikan") : null;
+  if (dateError) return { error: dateError };
+  const basis = String(formData.get("basis") ?? "").trim();
+  return {
+    recipient: String(formData.get("recipient") ?? "").trim().slice(0, 200) || null,
+    issuedAt: raw ? fromDateInput(raw) : null,
+    basis: (ISSUE_BASIS as readonly string[]).includes(basis) ? basis : null
+  };
+}
+
+/** Catat / perbaiki data penyerahan salinan, grosse, atau kutipan. */
+export async function updateDerivativeIssue(kind: "salinan" | "grosse" | "kutipan", id: string, _prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
+  const user = await requireUser();
+  await assertPermission(user.id, EDIT_ARCHIVE);
+  const issue = issueFromForm(formData);
+  if ("error" in issue) return { error: issue.error };
+  const model = (kind === "salinan" ? prisma.salinan : kind === "grosse" ? prisma.grosse : prisma.kutipan) as typeof prisma.salinan;
+  const before = await model.findUnique({ where: { id }, select: { deedId: true, recipient: true, issuedAt: true, basis: true } });
+  if (!before) return { error: "Data tidak ditemukan." };
+  await model.update({ where: { id }, data: issue });
+  await writeAuditLog({ userId: user.id, action: `${kind}_issue_updated`, entityType: kind[0].toUpperCase() + kind.slice(1), entityId: id, previousValue: before, newValue: issue });
+  revalidatePath(`/archive/${kind}/${id}`);
+  revalidatePath(`/archive/deed/${before.deedId}`);
+  return { ok: "Data penyerahan disimpan." };
 }
 
 /** Ganti dokumen terkait Salinan/Grosse/Kutipan (edit metadata minimal). */
@@ -565,8 +606,9 @@ export async function recordOldDeeds(entries: OldDeedEntry[], markCompleted: boo
   const seen = new Set<string>();
   for (const e of list) {
     const tanggal = String(e.tanggal ?? "").trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
-      failed[e.jobId] = "Tanggal akta wajib diisi.";
+    const dateError = officialDateError(tanggal);
+    if (dateError) {
+      failed[e.jobId] = dateError;
       continue;
     }
     const deedNumber = canonicalDeedNumber(e.nomor, tanggal);

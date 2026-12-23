@@ -32,7 +32,8 @@ export function FinalizeDeedForm({
   blanks = 0,
   review = "none",
   pajakBelum = [],
-  pmpjHref = null
+  pmpjHref = null,
+  pmpjMissing = []
 }: {
   draftId: string;
   defaultNomor: string;
@@ -47,8 +48,10 @@ export function FinalizeDeedForm({
   review?: "none" | "waiting" | "approved" | "changes" | "outdated";
   /** Akta PPAT: tahap validasi pajak (PPh/BPHTB) yang belum ditandai selesai. */
   pajakBelum?: string[];
-  /** PMPJ klien belum diisi: tautan ke halaman edit klien. */
+  /** PMPJ pekerjaan belum lengkap: tautan ke kartunya. */
   pmpjHref?: string | null;
+  /** Bagian PMPJ yang belum lengkap. */
+  pmpjMissing?: string[];
 }) {
   const tp = usePhrase();
   const [state, action] = useFormState(finalizeDeedDraft.bind(null, draftId), {} as FinalizeState);
@@ -115,8 +118,8 @@ export function FinalizeDeedForm({
             <label className="flex items-start gap-2 text-sm text-foreground">
               <input type="checkbox" name="abaikanPmpj" className="mt-1" />
               <span>
-                <strong>{tp("PMPJ klien belum diisi")}</strong>{" "}
-                (<a href={pmpjHref} target="_blank" className="font-medium text-primary hover:underline">{tp("lengkapi di data klien")}</a>).{" "}
+                <strong>{tp("PMPJ pekerjaan ini belum lengkap")}</strong>: {pmpjMissing.map((m) => tp(m)).join(", ")}{" "}
+                (<a href={pmpjHref} target="_blank" className="font-medium text-primary hover:underline">{tp("lengkapi di sini")}</a>).{" "}
                 {tp("Centang hanya bila formulir PMPJ sudah diisi di kertas dan akan dimasukkan menyusul.")}
               </span>
             </label>
@@ -142,9 +145,34 @@ export function FinalizeDeedForm({
           )}
         </div>
       )}
-      <label className="flex items-start gap-2 text-sm text-foreground">
-        <input type="checkbox" name="ditandatangani" className="mt-1" /> {tp("Akta sudah ditandatangani para pihak, saksi & Notaris")}
-      </label>
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-semibold text-foreground">{tp("Saat penandatanganan")}</legend>
+        <label className="flex items-start gap-2 text-sm text-foreground">
+          <input type="checkbox" name="cekBaca" className="mt-1" />
+          <span>{tp("Dibacakan di hadapan penghadap dan paling sedikit 2 saksi (atau penghadap sudah membaca sendiri dan itu ditulis di penutup akta)")}</span>
+        </label>
+        <label className="flex items-start gap-2 text-sm text-foreground">
+          <input type="checkbox" name="ditandatangani" className="mt-1" />
+          <span>{ppat ? tp("Ditandatangani para pihak, saksi, dan PPAT di kedua lembar asli") : tp("Ditandatangani dan diparaf para penghadap, saksi, dan Notaris")}</span>
+        </label>
+        {!ppat && (
+          <label className="flex items-start gap-2 text-sm text-foreground">
+            <input type="checkbox" name="cekSidik" className="mt-1" />
+            <span>{tp("Sidik jari penghadap dan dokumen pendukung sudah dilekatkan pada minuta")}</span>
+          </label>
+        )}
+      </fieldset>
+      {!!state.confirm?.length && (
+        <div role="alert" className="space-y-2 rounded-md border border-status-due-soon/40 bg-status-due-soon/10 px-3 py-2.5">
+          <p className="text-sm font-bold text-foreground">{tp("Perlu ditegaskan")}</p>
+          {state.confirm.map((c) => (
+            <label key={c.name} className="flex items-start gap-2 text-sm text-foreground">
+              <input type="checkbox" name={c.name} className="mt-1" />
+              <span>{c.text}</span>
+            </label>
+          ))}
+        </div>
+      )}
       {!ppat && (
         <p className="text-xs text-muted-foreground">
           {tp("Bila ada coretan, penggantian, atau tambahan yang diparaf saat pembacaan, isi dulu kolom “Perubahan (renvoi)” di bagian Data Akta lalu simpan.")}
@@ -152,7 +180,7 @@ export function FinalizeDeedForm({
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Submit />
-        {state.error && <span className="text-sm text-status-overdue">{state.error}</span>}
+        {state.error && <span className="text-sm text-status-overdue">{tp(state.error)}</span>}
       </div>
     </form>
   );

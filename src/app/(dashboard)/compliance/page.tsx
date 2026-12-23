@@ -13,7 +13,7 @@ import {
   REPORT_KINDS,
   REPORT_LABEL,
   reportDueDate,
-  reportSentInfo,
+  reportSentInfo, sentReportKeys,
   type ReportKind
 } from "@/lib/compliance/monthly";
 import { markReportSent } from "@/app/(dashboard)/compliance/actions";
@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 const inputCls = "rounded-md border border-border bg-background px-3 py-2 text-sm";
 
 /** Laporan bulanan wajib (MPD & Daftar Pusat Wasiat) + tenggat hukum setelah akta. */
-export default async function CompliancePage(props: Async<{ searchParams: { month?: string; ok?: string } }>) {
+export default async function CompliancePage(props: Async<{ searchParams: { month?: string; ok?: string; err?: string } }>) {
   const { tp } = await getT();
   const { searchParams } = await unwrapProps(props);
   const user = await requirePermission(PERMISSIONS.VIEW_REPERTORIUM);
@@ -37,14 +37,14 @@ export default async function CompliancePage(props: Async<{ searchParams: { mont
   const kinds: ReportKind[] = REPORT_KINDS;
   const status = await Promise.all(kinds.map((k) => reportSentInfo(k, ym)));
 
-  // Riwayat 6 bulan terakhir (status kirim laporan MPD).
-  const history = await Promise.all(
-    Array.from({ length: 6 }, (_, i) => {
-      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1 - i, 1));
-      const m = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-      return reportSentInfo("mpd", m).then((s) => ({ m, s }));
-    })
-  );
+  // Riwayat 6 bulan terakhir untuk ketiga laporan.
+  const sentKeys = await sentReportKeys();
+  const history = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1 - i, 1));
+    const m = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    return { m, s: kinds.map((k) => sentKeys.has(`${k}:${m}`)) };
+  });
+  const monthOpen = ym > previousYm(today);
 
   const tasks = await prisma.jobTask.findMany({
     where: { status: { not: "DONE" }, dueDate: { not: null }, job: { recordStatus: "ACTIVE", status: { not: "CANCELLED" } } },
@@ -62,7 +62,7 @@ export default async function CompliancePage(props: Async<{ searchParams: { mont
   const counts: Record<ReportKind, string> = {
     mpd: `${data.akta.length} akta · ${data.legalisasi.length} legalisasi · ${data.waarmerking.length} waarmerking · ${data.wasiat.length} wasiat`,
     wasiat: data.wasiat.length ? `${data.wasiat.length} akta wasiat` : "Tidak ada akta wasiat (laporan NIHIL)",
-    ppat: data.ppat.length ? `${data.ppat.length} akta PPAT` : "Tidak ada akta PPAT (laporan NIHIL)"
+    ppat: `${data.ppat.length ? `${data.ppat.length} akta PPAT` : "Tidak ada akta PPAT (laporan NIHIL)"}${data.ppjb.length ? ` · ${data.ppjb.length} PPJB untuk Bapenda` : ""}`
   };
 
   return (
@@ -74,6 +74,10 @@ export default async function CompliancePage(props: Async<{ searchParams: { mont
             {tp("Laporan wajib dibuat otomatis dari Repertorium, Legalisasi, Waarmerking, Wasiat, dan Buku Akta PPAT. Unduh, tanda tangani, kirim, lalu tandai terkirim.")}
           </p>
         </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <Link href="/compliance/readiness" className="rounded-md border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
+            {tp("Siap diperiksa MPD?")}
+          </Link>
         <form className="flex flex-wrap items-end gap-2">
           <label>
             <span className="mb-1 block text-xs text-muted-foreground">{tp("Bulan")}</span>
@@ -83,8 +87,12 @@ export default async function CompliancePage(props: Async<{ searchParams: { mont
             {tp("Tampilkan")}
           </button>
         </form>
+        </div>
       </div>
 
+      {searchParams.err === "belum" && (
+        <div role="alert" className="rounded-md border border-status-overdue/40 bg-status-overdue/10 px-3 py-2 text-sm text-foreground">{tp("Bulan ini belum selesai, jadi laporannya belum bisa ditandai terkirim.")}</div>
+      )}
       {searchParams.ok && (
         <div className="rounded-md border border-status-on-track/40 bg-status-on-track/10 px-3 py-2 text-sm text-foreground">
           {tp("Laporan ditandai terkirim")}{searchParams.ok === "wasiat" ? tp("; akta wasiat bulan itu berstatus Dilaporkan") : ""}.
@@ -125,7 +133,7 @@ export default async function CompliancePage(props: Async<{ searchParams: { mont
                 >
                   {tp("Unduh Word")}
                 </a>
-                {canMark && !sent && (
+                {canMark && !sent && !monthOpen && (
                   <form action={markReportSent.bind(null, kind, ym)} className="flex flex-1 flex-wrap items-center gap-2">
                     <input name="note" maxLength={300} placeholder={tp("Catatan (mis. dikirim via email/kurir)")} className={`${inputCls} min-w-0 flex-1`} />
                     <button type="submit" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">
@@ -140,17 +148,17 @@ export default async function CompliancePage(props: Async<{ searchParams: { mont
       </div>
 
       <Card>
-        <h2 className="mb-3 text-base font-bold text-foreground">{tp("Status laporan MPD 6 bulan terakhir")}</h2>
+        <h2 className="mb-3 text-base font-bold text-foreground">{tp("Status laporan 6 bulan terakhir")}</h2>
         <div className="flex flex-wrap gap-2">
           {history.map(({ m, s }) => (
             <Link
               key={m}
               href={`/compliance?month=${m}`}
               className={`rounded-full border px-3 py-1 text-xs ${
-                s ? "border-status-on-track/40 text-status-on-track" : "border-status-overdue/40 text-status-overdue"
+                s.every(Boolean) ? "border-status-on-track/40 text-status-on-track" : "border-status-overdue/40 text-status-overdue"
               }`}
             >
-              {monthLabel(m)} · {s ? "terkirim" : "belum"}
+              {monthLabel(m)} · {s.every(Boolean) ? tp("lengkap") : tp("belum: {0}", [kinds.filter((_, k) => !s[k]).map((k) => ({ mpd: "MPD", wasiat: tp("Wasiat"), ppat: "PPAT" })[k]).join(", ")])}
             </Link>
           ))}
         </div>

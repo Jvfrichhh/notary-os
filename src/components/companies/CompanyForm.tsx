@@ -25,6 +25,8 @@ export interface CompanyFormValues {
   pengurus: { jabatan: string; nama: string }[];
   notes: string;
   clientId: string;
+  annualReportYear: string;
+  beneficialOwnerReportedAt: string;
 }
 
 const TYPES = ["PT", "CV", "Firma", "Yayasan", "Koperasi", "Perkumpulan"];
@@ -178,6 +180,17 @@ export function CompanyForm({ initial, clients, linkJobId }: { initial: CompanyF
         <button type="button" onClick={() => setOfficers((l) => [...l, { jabatan: "Direktur", nama: "" }])} className="mt-2 flex items-center gap-1 text-sm font-medium text-primary">
           <Plus className="h-4 w-4" /> {tp("Tambah pengurus")}
         </button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={lbl}>
+          {tp("Laporan tahunan terakhir: tahun buku (khusus PT)")}
+          <input name="annualReportYear" inputMode="numeric" defaultValue={initial.annualReportYear} placeholder="2025" className={field} />
+        </label>
+        <label className={lbl}>
+          {tp("Pemilik manfaat terakhir diperbarui di AHU")}
+          <input type="date" name="beneficialOwnerReportedAt" defaultValue={initial.beneficialOwnerReportedAt} className={field} />
+        </label>
       </div>
 
       <label className={lbl}>

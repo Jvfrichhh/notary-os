@@ -4,6 +4,7 @@ import { useFormState, useFormStatus } from "react-dom";
 import Link from "next/link";
 import type { ArchiveFormState } from "@/app/(dashboard)/archive/actions";
 import { usePhrase } from "@/components/i18n/LocaleProvider";
+import { IssueFields } from "@/components/archive/IssueFields";
 
 const fieldClass =
   "w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30";
@@ -92,18 +93,7 @@ export function DerivativeForm({ action, label, deeds, documents, lockedDeed, ca
         </p>
       </div>
 
-      {label === "Salinan" && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-foreground">{tp("Diberikan kepada")}</label>
-            <input name="recipient" maxLength={200} placeholder={tp("mis. Tuan Budi (Pihak Pertama)")} className={fieldClass} />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium text-foreground">{tp("Tanggal diberikan")}</label>
-            <input type="date" name="issuedAt" className={fieldClass} />
-          </div>
-        </div>
-      )}
+      <IssueFields />
 
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton label={label} />

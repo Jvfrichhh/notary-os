@@ -60,5 +60,5 @@ export interface Cfg {
   /** Dokumen yang lazim diminta; awali "?" bila tergantung kasus. */
   checklist: string[];
   tasks?: string[];
-  duty?: { title: string; days: number; basis: string }[];
+  duty?: { title: string; days: number; basis: string; workdays?: boolean }[];
 }

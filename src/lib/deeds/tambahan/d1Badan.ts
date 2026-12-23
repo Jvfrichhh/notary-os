@@ -226,9 +226,9 @@ export const D1_BADAN: Cfg[] = [
       ["Ketentuan anggaran dasar Firma selebihnya yang tidak diubah dengan akta ini tetap berlaku.", "{Penghadap} memberi kuasa kepada salah seorang sekutu dan/atau pegawai kantor Notaris, dengan hak substitusi, untuk mendaftarkan perubahan ini pada Sistem Administrasi Badan Usaha."]
     ],
     subject: "Perubahan Firma {nama:up}",
-    notes: ["Seluruh sekutu lama dan baru harus hadir atau diwakili dengan kuasa yang sah.", "Sekutu yang keluar tetap bertanggung jawab kepada pihak ketiga atas perikatan Firma sebelum ia keluar.", "Daftarkan perubahan melalui SABU paling lambat 30 hari sejak akta [VERIFIKASI: Permenkumham 17/2018]."],
+    notes: ["Seluruh sekutu lama dan baru harus hadir atau diwakili dengan kuasa yang sah.", "Sekutu yang keluar tetap bertanggung jawab kepada pihak ketiga atas perikatan Firma sebelum ia keluar.", "Daftarkan perubahan melalui SABU paling lambat 30 hari sejak akta (Permenkum 24/2026)."],
     checklist: ["Akta Pendirian & Seluruh Akta Perubahan Firma", "Surat Keterangan Terdaftar (AHU) / Pendaftaran Pengadilan", "KTP & NPWP Seluruh Sekutu (lama dan baru)", "NPWP & NIB Firma", "?KTP Pasangan Sekutu yang Keluar"],
-    duty: [{ title: "Daftarkan perubahan Firma di Sistem Administrasi Badan Usaha (AHU Online)", days: 30, basis: "Permenkumham 17/2018: 30 hari sejak akta perubahan ditandatangani" }]
+    duty: [{ title: "Daftarkan perubahan Firma di Sistem Administrasi Badan Usaha (AHU Online)", days: 30, basis: "Permenkum 24/2026 Pasal 109: 30 hari kalender sejak akta perubahan ditandatangani" }]
   },
   {
     key: "pembubaran_cv",
@@ -250,7 +250,7 @@ export const D1_BADAN: Cfg[] = [
     subject: "Pembubaran {jenis} {nama:up}",
     notes: ["Pembubaran didaftarkan melalui SABU dan diumumkan; periksa kewajiban pajak (pencabutan NPWP/PKP) dan pencabutan NIB.", "Pembubaran tidak menghapus tanggung jawab sekutu terhadap kreditor Persekutuan."],
     checklist: ["Akta Pendirian & Seluruh Akta Perubahan", "Surat Keterangan Terdaftar (AHU)", "KTP & NPWP Seluruh Sekutu", "NPWP & NIB Persekutuan", "?Neraca / Laporan Keuangan Terakhir"],
-    duty: [{ title: "Daftarkan pembubaran di Sistem Administrasi Badan Usaha (AHU Online)", days: 30, basis: "Permenkumham 17/2018: 30 hari sejak akta pembubaran" }]
+    duty: [{ title: "Daftarkan pembubaran di Sistem Administrasi Badan Usaha (AHU Online)", days: 30, basis: "Permenkum 24/2026: tenggat kantor 30 hari (peraturan tidak menetapkan batas hari)" }]
   },
   {
     key: "persekutuan_perdata",
@@ -272,9 +272,9 @@ export const D1_BADAN: Cfg[] = [
       [{ j: "PEMBUBARAN" }, "Persekutuan dapat dibubarkan atas kesepakatan seluruh sekutu; pemberesan dilakukan oleh sekutu pengurus kecuali para sekutu menentukan lain."]
     ],
     subject: "Persekutuan Perdata {nama:up}",
-    notes: ["Persekutuan Perdata bukan badan hukum; para sekutu bertanggung jawab pribadi (Pasal 1618-1652 KUHPerdata).", "Daftarkan pendirian melalui SABU paling lambat 60 hari sejak akta [VERIFIKASI: Permenkumham 17/2018]. Untuk profesi tertentu periksa izin praktik masing-masing sekutu."],
+    notes: ["Persekutuan Perdata bukan badan hukum; para sekutu bertanggung jawab pribadi (Pasal 1618-1652 KUHPerdata).", "Daftarkan pendirian melalui SABU paling lambat 60 hari sejak akta (Permenkum 24/2026). Untuk profesi tertentu periksa izin praktik masing-masing sekutu."],
     checklist: ["KTP & NPWP Seluruh Sekutu", "Usulan Nama Persekutuan", "Alamat Lengkap Kedudukan", "?Izin Praktik / Sertifikat Profesi Para Sekutu", "Rincian Pemasukan & Pembagian Laba"],
-    duty: [{ title: "Daftarkan pendirian Persekutuan Perdata di Sistem Administrasi Badan Usaha (AHU Online)", days: 60, basis: "Permenkumham 17/2018: 60 hari sejak akta ditandatangani" }]
+    duty: [{ title: "Daftarkan pendirian Persekutuan Perdata di Sistem Administrasi Badan Usaha (AHU Online)", days: 60, basis: "Permenkum 24/2026 Pasal 104: 60 hari kalender sejak akta ditandatangani" }]
   },
   {
     key: "pendirian_perkumpulan",
@@ -299,10 +299,10 @@ export const D1_BADAN: Cfg[] = [
       [{ j: "KETENTUAN PENUTUP" }, "Untuk pertama kali diangkat sebagai Pengurus Perkumpulan:", { baris: "pengurus" }, "dan sebagai Pengawas Perkumpulan:", { baris: "pengawas" }, "Pengurus, dengan hak substitusi, dikuasakan untuk memohon pengesahan badan hukum Perkumpulan kepada Menteri Hukum Republik Indonesia dan melakukan perubahan anggaran dasar yang disyaratkan untuk memperoleh pengesahan tersebut."]
     ],
     subject: "Perkumpulan {nama:up}",
-    notes: ["Pesan nama dan ajukan pengesahan badan hukum Perkumpulan melalui AHU Online [VERIFIKASI: Permenkumham 3/2016 jo. perubahannya, termasuk jumlah pendiri minimum dan tenggat].", "Organisasi kemasyarakatan berbasis anggota berbadan hukum memakai bentuk Perkumpulan (UU 17/2013). Pendirian partai politik TIDAK memakai template ini; syaratnya khusus menurut UU Partai Politik.", "Hal yang belum diatur di anggaran dasar dimuat dalam Anggaran Rumah Tangga."],
+    notes: ["Pesan nama dan ajukan pengesahan badan hukum Perkumpulan melalui AHU Online paling lambat 30 hari kalender sejak akta (Permenkum 18/2025 Pasal 13); nama yang disetujui berlaku 60 hari.", "Organisasi kemasyarakatan berbasis anggota berbadan hukum memakai bentuk Perkumpulan (UU 17/2013). Pendirian partai politik TIDAK memakai template ini; syaratnya khusus menurut UU Partai Politik.", "Hal yang belum diatur di anggaran dasar dimuat dalam Anggaran Rumah Tangga."],
     checklist: ["KTP & NPWP Seluruh Pendiri", "KTP & NPWP Pengurus dan Pengawas", "Usulan Nama Perkumpulan (3 alternatif)", "Alamat Lengkap & Surat Pernyataan Domisili", "Notulen Rapat Pendirian", "Maksud, Tujuan, dan Program Kerja", "Bukti Kekayaan Awal / Surat Pernyataan"],
     tasks: ["Pemesanan nama Perkumpulan di AHU", "Verifikasi kelengkapan dokumen", "Siapkan draft akta", "Review draft oleh Notaris", "Jadwalkan penandatanganan", "Permohonan pengesahan badan hukum Perkumpulan (AHU Online)"],
-    duty: [{ title: "Ajukan pengesahan badan hukum Perkumpulan (AHU Online)", days: 60, basis: "Permenkumham 3/2016: tenggat umum sejak akta ditandatangani (verifikasi)" }]
+    duty: [{ title: "Ajukan pengesahan badan hukum Perkumpulan (AHU Online)", days: 30, basis: "Permenkum 18/2025 Pasal 13: 30 hari kalender sejak akta ditandatangani" }]
   },
   {
     key: "perubahan_koperasi",
@@ -326,7 +326,7 @@ export const D1_BADAN: Cfg[] = [
     subject: "Perubahan Anggaran Dasar Koperasi {nama:up}",
     notes: ["Akta Koperasi dibuat oleh Notaris yang terdaftar sebagai Notaris Pembuat Akta Koperasi (NPAK); pastikan status tersebut [VERIFIKASI].", "Perubahan bidang usaha, penggabungan, dan pembagian memerlukan pengesahan; perubahan lain dilaporkan [VERIFIKASI: UU 25/1992 dan Permenkop/Permenkumham yang berlaku]."],
     checklist: ["Akta Pendirian & Perubahan Koperasi + Pengesahan", "Berita Acara Rapat Anggota & Daftar Hadir", "Undangan Rapat Anggota", "KTP Penghadap dan Pengurus", "NPWP & NIK Koperasi"],
-    duty: [{ title: "Ajukan pengesahan / pelaporan perubahan anggaran dasar Koperasi", days: 30, basis: "Tenggat umum 30 hari sejak akta (verifikasi ketentuan koperasi yang berlaku)" }]
+    duty: [{ title: "Ajukan pengesahan / pelaporan perubahan anggaran dasar Koperasi", days: 30, basis: "Permenkum 24/2026 Pasal 87: 30 hari sejak akta (penggabungan, pembagian, atau ganti bidang usaha: 60 hari, Pasal 80)" }]
   },
   {
     key: "pembubaran_badan",

@@ -77,13 +77,12 @@ export async function createRepertorium(
   // deedDate disimpan UTC-midnight (date-only) -- getUTCFullYear supaya
   // tahunnya persis yang dipilih user, independen dari timezone server.
   const year = deed.deedDate.getUTCFullYear();
-  const sequenceNumber = await generateRepertoriumSequence(year);
-
   let repertorium;
   try {
-    repertorium = await prisma.repertorium.create({
+    // Satu transaksi: bila penyimpanan gagal, nomor urutnya tidak ikut terpakai (repertorium tidak boleh bolong).
+    repertorium = await prisma.$transaction(async (tx) => tx.repertorium.create({
       data: {
-        sequenceNumber,
+        sequenceNumber: await generateRepertoriumSequence(year, tx),
         year,
         deedId: deed.id,
         deedDate: deed.deedDate,
@@ -94,7 +93,7 @@ export async function createRepertorium(
         jobId: deed.jobId,
         createdBy: user.id
       }
-    });
+    }));
   } catch {
     // Fallback kalau ada race condition (dua request nyaris bersamaan) yang
     // lolos dari cek existing di atas -- unique constraint deedId di DB
@@ -107,7 +106,7 @@ export async function createRepertorium(
     action: "repertorium_created",
     entityType: "Repertorium",
     entityId: repertorium.id,
-    newValue: { year, sequenceNumber, deedNumber: deed.deedNumber }
+    newValue: { year, sequenceNumber: repertorium.sequenceNumber, deedNumber: deed.deedNumber }
   });
 
   revalidatePath("/notary-record");

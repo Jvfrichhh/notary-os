@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { splitAppearers } from "@/lib/appearers";
 import type { Prisma } from "@prisma/client";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
@@ -41,7 +42,8 @@ export default async function NotaryRecordPage(props: Async<PageProps>) {
   const where: Prisma.RepertoriumWhereInput = {
     recordStatus: "ACTIVE",
     ...(year ? { year } : {}),
-    ...(date
+    // Jumlah akta & jilid per bulan harus utuh: pencarian nama/tanggal tidak dipakai di tab Bundel.
+    ...(date && tab !== "bundel"
       ? {
           deedDate: {
             gte: new Date(`${date}T00:00:00.000Z`),
@@ -49,7 +51,7 @@ export default async function NotaryRecordPage(props: Async<PageProps>) {
           }
         }
       : {}),
-    ...(q
+    ...(q && tab !== "bundel"
       ? {
           OR: [
             { appearerName: { contains: q, mode: "insensitive" } },
@@ -79,22 +81,29 @@ export default async function NotaryRecordPage(props: Async<PageProps>) {
   // Klapper: dikelompokkan alfabetis berdasarkan nama penghadap (fallback ke nama client).
   // Bukan tabel baru -- murni derived dari data Repertorium di atas.
   // Satu akta dengan beberapa penghadap muncul di bawah huruf tiap nama; tiap huruf diurutkan abjad.
-  const klapperGroups = new Map<string, { name: string; entry: (typeof entries)[number] }[]>();
+  // Surat yang disahkan (legalisasi) juga wajib masuk klapper (UUJN Pasal 59).
+  const klapperGroups = new Map<string, { name: string; id: string; href: string; sifat: string; nomor: string; date: Date }[]>();
   if (tab === "klapper") {
+    const add = (name: string, row: { id: string; href: string; sifat: string; nomor: string; date: Date }) => {
+      const first = name[0]?.toUpperCase() ?? "#";
+      const letter = /[A-Z]/.test(first) ? first : "#";
+      klapperGroups.set(letter, [...(klapperGroups.get(letter) ?? []), { name, ...row }]);
+    };
+    const legalisasi = await prisma.legalisasi.findMany({
+      where: {
+        recordStatus: "ACTIVE",
+        ...(year ? { date: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) } } : {}),
+        ...(date ? { date: new Date(`${date}T00:00:00.000Z`) } : {}),
+        ...(q ? { OR: [{ number: { contains: q, mode: "insensitive" } }, { serviceType: { contains: q, mode: "insensitive" } }, { client: { fullName: { contains: q, mode: "insensitive" } } }] } : {})
+      },
+      select: { id: true, number: true, date: true, serviceType: true, client: { select: { fullName: true } } }
+    });
+    for (const l of legalisasi) add(l.client.fullName, { id: l.id, href: `/legalisasi/${l.id}`, sifat: `${tp("Legalisasi")}${l.serviceType ? `: ${l.serviceType}` : ""}`, nomor: l.number, date: l.date });
     for (const entry of entries) {
-      const names = (entry.appearerName || entry.client?.fullName || "-")
-        .split(",")
-        .map((n) => n.trim())
-        .filter(Boolean);
-      for (const name of names.length ? names : ["-"]) {
-        const first = name[0]?.toUpperCase() ?? "#";
-        const letter = /[A-Z]/.test(first) ? first : "#";
-        const list = klapperGroups.get(letter) ?? [];
-        list.push({ name, entry });
-        klapperGroups.set(letter, list);
-      }
+      const names = splitAppearers(entry.appearerName || entry.client?.fullName);
+      for (const name of names.length ? names : ["-"]) add(name, { id: entry.id, href: `/notary-record/${entry.id}`, sifat: entry.deedType, nomor: entry.deed.deedNumber, date: entry.deedDate });
     }
-    for (const list of klapperGroups.values()) list.sort((a, b) => a.name.localeCompare(b.name, "id") || b.entry.deedDate.getTime() - a.entry.deedDate.getTime());
+    for (const list of klapperGroups.values()) list.sort((a, b) => a.name.localeCompare(b.name, "id") || b.date.getTime() - a.date.getTime());
   }
   const klapperLetters = [...klapperGroups.keys()].sort();
 
@@ -187,7 +196,7 @@ export default async function NotaryRecordPage(props: Async<PageProps>) {
         </button>
       </form>
 
-      {entries.length === 0 ? (
+      {(tab === "klapper" ? klapperLetters.length : entries.length) === 0 ? (
         <Card>
           <EmptyState title={tp("Tidak ada data repertorium yang cocok.")} />
         </Card>
@@ -264,19 +273,19 @@ export default async function NotaryRecordPage(props: Async<PageProps>) {
               <h2 className="mb-2 text-base font-bold text-foreground">{letter}</h2>
               <Card className="!p-0">
                 <div className="divide-y divide-border">
-                  {klapperGroups.get(letter)!.map(({ name, entry }) => (
+                  {klapperGroups.get(letter)!.map((k) => (
                     <Link
-                      key={`${entry.id}:${name}`}
-                      href={`/notary-record/${entry.id}`}
+                      key={`${k.id}:${k.name}`}
+                      href={k.href}
                       className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-muted/50"
                     >
                       <div className="min-w-0 break-words">
-                        <p className="font-medium text-foreground">{name}</p>
+                        <p className="font-medium text-foreground">{k.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {entry.deedType} · {entry.deed.deedNumber}
+                          {k.sifat} · {k.nomor}
                         </p>
                       </div>
-                      <span className="shrink-0 text-xs text-muted-foreground">{formatDate(entry.deedDate)}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{formatDate(k.date)}</span>
                     </Link>
                   ))}
                 </div>

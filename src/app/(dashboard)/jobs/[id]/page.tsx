@@ -51,6 +51,8 @@ import { getT } from "@/lib/i18n/server";
 import { Popup } from "@/components/popup/Popup";
 import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { isNotary as isNotaryRole } from "@/lib/trash";
+import { PmpjForm, type PmpjInitial } from "@/components/jobs/PmpjForm";
+import { missingIdentity, missingPmpj, RISK_TONE } from "@/lib/pmpj";
 
 export const dynamic = "force-dynamic";
 
@@ -108,8 +110,9 @@ export default async function JobDetailPage(props: Async<{
       payments: { where: { recordStatus: { not: "TRASHED" } } },
       documents: { where: { status: { not: "TRASHED" } } },
       deeds: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" } },
-      ppatDeeds: { orderBy: { createdAt: "desc" }, select: { id: true, deedNumber: true, deedType: true, deedDate: true, submittedToBpnAt: true } },
-      ppatStages: true
+      ppatDeeds: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" }, select: { id: true, deedNumber: true, deedType: true, deedDate: true, submittedToBpnAt: true } },
+      ppatStages: true,
+      pmpj: true
     }
   });
 
@@ -172,6 +175,26 @@ export default async function JobDetailPage(props: Async<{
     sisaTagihan: job.payments.reduce((n, p) => n + Number(p.remainingAmount ?? 0), 0),
     portalUrl: portalOrigin() ? `${portalOrigin()}/portal` : null
   });
+  const pmpjIdentity = missingIdentity(job.client);
+  const pmpjMissing = missingPmpj(job.pmpj, job.client);
+  const korporasi = job.client.clientType === "Perusahaan";
+  const pmpjInitial: PmpjInitial = {
+    sourceOfFunds: job.pmpj?.sourceOfFunds ?? "",
+    sourceOfWealth: job.pmpj?.sourceOfWealth ?? "",
+    transactionPurpose: job.pmpj?.transactionPurpose ?? job.serviceType?.name ?? "",
+    transactionValue: job.pmpj?.transactionValue ? Number(job.pmpj.transactionValue).toLocaleString("id-ID") : "",
+    actingFor: job.pmpj?.actingFor ?? (korporasi ? "KORPORASI" : "SENDIRI"),
+    beneficialOwner: job.pmpj?.beneficialOwner ?? (korporasi ? (job.client.beneficialOwner ?? "") : ""),
+    beneficialOwnerId: job.pmpj?.beneficialOwnerId ?? "",
+    isPep: job.pmpj?.isPep ?? job.client.isPep,
+    factors: { riskProfile: job.pmpj?.riskProfile ?? null, riskBusiness: job.pmpj?.riskBusiness ?? null, riskCountry: job.pmpj?.riskCountry ?? null, riskProduct: job.pmpj?.riskProduct ?? null },
+    riskLevel: job.pmpj?.riskLevel ?? "",
+    metAt: toDateInput(job.pmpj?.metAt ?? null),
+    metPlace: job.pmpj?.metPlace ?? "",
+    screenedAt: toDateInput(job.pmpj?.screenedAt ?? null),
+    screeningClear: job.pmpj?.screeningClear === true ? "ya" : job.pmpj?.screeningClear === false ? "tidak" : "",
+    analysis: job.pmpj?.analysis ?? ""
+  };
   const todayStart = getJakartaTodayDate();
   // Dokumen asli klien yang dititipkan ke kantor untuk pekerjaan ini.
   const originals = await prisma.originalDocument.findMany({ where: { jobId: job.id }, orderBy: { receivedAt: "asc" } });
@@ -474,6 +497,48 @@ export default async function JobDetailPage(props: Async<{
               )}
             </Card>
           )}
+
+          {/* PMPJ per pekerjaan (Permenkum 10/2026) */}
+          <Card>
+            <div id="pmpj" className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold text-foreground">{tp("Mengenali klien (PMPJ)")}</h2>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${pmpjMissing.length ? "bg-status-due-soon/10 text-status-due-soon" : "bg-status-on-track/10 text-status-on-track"}`}>
+                  {pmpjMissing.length ? tp("Belum lengkap") : tp("Lengkap")}
+                </span>
+                {job.pmpj?.riskLevel && (
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${RISK_TONE[job.pmpj.riskLevel] ?? ""}`}>
+                    {tp("Risiko")} {tp(formatStatusLabel(job.pmpj.riskLevel)).toLowerCase()}
+                  </span>
+                )}
+              </div>
+              {canEdit && job.status !== "CANCELLED" && (
+                <Popup trigger={job.pmpj ? tp("Ubah PMPJ") : tp("Isi PMPJ")} title={tp("Mengenali klien (PMPJ)")} description={tp("Wajib untuk setiap pekerjaan sebelum akta disahkan. Boleh disimpan bertahap.")} wide className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                  <PmpjForm jobId={job.id} isNotary={isNotary} today={hariIniWa} initial={pmpjInitial} />
+                </Popup>
+              )}
+            </div>
+            {pmpjMissing.length > 0 ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {tp("Belum ada:")} {pmpjMissing.map((m) => tp(m)).join(", ")}.
+                {pmpjIdentity.length > 0 && canEditClients && (
+                  <>
+                    {" "}
+                    <Link href={`/clients/${job.client.id}/edit`} scroll={false} className="font-medium text-primary hover:underline">
+                      {tp("Lengkapi identitas klien")}
+                    </Link>
+                  </>
+                )}
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {tp("Bertemu langsung {0}, daftar dicek {1}.", [formatDate(job.pmpj!.metAt), formatDate(job.pmpj!.screenedAt)])}
+              </p>
+            )}
+            <a href={`/api/clients/${job.client.id}/pmpj-form?job=${job.id}`} className="mt-2 inline-block text-xs font-medium text-primary hover:underline">
+              {tp("Unduh formulir PMPJ (Word)")}
+            </a>
+          </Card>
 
           {/* Draft Akta */}
           <Card>

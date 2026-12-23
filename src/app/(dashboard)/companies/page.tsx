@@ -5,6 +5,8 @@ import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { getJakartaToday } from "@/lib/format";
+import { companyDuties, DUTY_TONE } from "@/lib/companyCompliance";
 import { holdersOf, officersOf, totalShares } from "@/lib/companies";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +17,7 @@ export default async function CompaniesPage(props: Async<{ searchParams: { q?: s
   const canEdit = await userHasPermission(user.id, PERMISSIONS.EDIT_CLIENTS);
   const { tp } = await getT();
   const q = searchParams.q?.trim() ?? "";
+  const today = getJakartaToday();
   const rows = await prisma.company.findMany({
     where: { recordStatus: "ACTIVE", ...(q ? { OR: [{ nama: { contains: q, mode: "insensitive" } }, { npwp: { contains: q } }, { nib: { contains: q } }] } : {}) },
     orderBy: { nama: "asc" },
@@ -38,13 +41,14 @@ export default async function CompaniesPage(props: Async<{ searchParams: { q?: s
         <input name="q" defaultValue={q} placeholder={tp("Cari nama, NPWP, NIB...")} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" />
       </form>
       <div className="surface overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[720px] text-sm">
+        <table className="w-full min-w-[900px] text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
               <th className="px-4 py-2">{tp("Nama")}</th>
               <th className="px-4 py-2">{tp("Kedudukan")}</th>
               <th className="px-4 py-2">{tp("Pemegang saham")}</th>
               <th className="px-4 py-2">{tp("Pengurus")}</th>
+              <th className="px-4 py-2">{tp("Kewajiban tahunan")}</th>
               <th className="px-4 py-2">{tp("Pekerjaan")}</th>
             </tr>
           </thead>
@@ -62,6 +66,15 @@ export default async function CompaniesPage(props: Async<{ searchParams: { q?: s
                   <td className="px-4 py-2 text-muted-foreground">{c.kedudukan ?? "—"}</td>
                   <td className="px-4 py-2 text-muted-foreground">{h.length ? `${h.length} ${tp("orang")} · ${totalShares(h).toLocaleString("id-ID")} ${tp("saham")}` : "—"}</td>
                   <td className="px-4 py-2 text-muted-foreground">{o.map((x) => `${x.nama} (${x.jabatan})`).join(", ") || "—"}</td>
+                  <td className="px-4 py-2">
+                    <div className="flex flex-col items-start gap-1">
+                      {companyDuties(c, today).map((d) => (
+                        <span key={d.text} className={`rounded-full px-2 py-0.5 text-xs font-medium ${DUTY_TONE[d.tone]}`}>
+                          {tp(d.text, d.args)}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
                   <td className="px-4 py-2 text-muted-foreground">{c._count.jobs}</td>
                 </tr>
               );

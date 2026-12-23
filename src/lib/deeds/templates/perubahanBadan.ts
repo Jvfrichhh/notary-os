@@ -138,7 +138,7 @@ function buatPerubahanRapat(j: Jenis): DeedTemplate {
         n.push("Kuorum Rapat Pembina untuk perubahan anggaran dasar: dihadiri paling sedikit 2/3 jumlah anggota Pembina [VERIFIKASI: Pasal 18 UU Yayasan dan anggaran dasar].");
         n.push("Pembina tidak boleh merangkap Pengurus atau Pengawas; Pengurus tidak boleh merangkap Pembina atau Pengawas.");
       } else {
-        n.push("Perubahan anggaran dasar Perkumpulan berbadan hukum diajukan persetujuan/pemberitahuannya kepada Menteri melalui AHU Online [VERIFIKASI: Permenkumham 3/2016 jo. perubahannya].");
+        n.push("Perubahan anggaran dasar Perkumpulan berbadan hukum diajukan persetujuan/pemberitahuannya kepada Menteri melalui AHU Online paling lambat 30 hari kalender sejak akta (Permenkum 18/2025 Pasal 20).");
         n.push("Kuorum dan tata cara pengambilan keputusan mengikuti anggaran dasar Perkumpulan; cocokkan dengan daftar hadir.");
       }
       if (!str(d.tanggalRapat)) n.push("Tanggal rapat/keputusan belum diisi.");
@@ -355,7 +355,7 @@ export const perubahanCv: DeedTemplate = {
     if (!akhir.some((s) => str(s.sebagai).startsWith("Sekutu Komplementer"))) n.push("Setelah perubahan tidak ada sekutu komplementer — CV wajib mempunyai paling sedikit satu sekutu komplementer (pengurus).");
     if (!akhir.some((s) => str(s.sebagai) === SEBAGAI[2])) n.push("Setelah perubahan tidak ada sekutu komanditer — CV wajib mempunyai paling sedikit satu sekutu komanditer.");
     n.push("Seluruh sekutu lama (yang tetap dan yang keluar) serta sekutu yang masuk harus hadir atau diwakili dengan kuasa yang sah; sekutu yang kawin perlu persetujuan pasangan bila mengalihkan bagiannya.");
-    n.push("Perubahan didaftarkan melalui Sistem Administrasi Badan Usaha (AHU Online) paling lambat 30 hari sejak akta ditandatangani [VERIFIKASI: Permenkumham 17/2018].");
+    n.push("Perubahan didaftarkan melalui Sistem Administrasi Badan Usaha (AHU Online) paling lambat 30 hari sejak akta ditandatangani (Permenkum 24/2026).");
     n.push("Sekutu yang keluar tetap bertanggung jawab kepada pihak ketiga atas perikatan Persekutuan yang timbul sebelum ia keluar; pastikan hal itu dipahami para pihak.");
     n.push("Template ini rumusan umum (belum dari contoh akta kantor); sesuaikan dengan anggaran dasar CV yang berlaku.");
     return n;

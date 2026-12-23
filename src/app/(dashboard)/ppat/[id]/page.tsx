@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PpatForm } from "@/components/ppat/PpatForm";
 import { submitPpatToBpn, updatePpatDeed } from "@/app/(dashboard)/ppat/actions";
 import { classifyDeadline, formatCurrency, formatDate, getJakartaToday, toDateInput } from "@/lib/format";
-import { isSkmht, ppatDuty, loadHolidays } from "@/lib/ppat";
+import { isSkmht, ppatDuty, ppatFeeCap, loadHolidays } from "@/lib/ppat";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { Popup } from "@/components/popup/Popup";
 import { Facts } from "@/components/ui/Facts";
@@ -25,7 +25,7 @@ const OK: Record<string, string> = {
 
 const str = (v: { toString(): string } | null) => (v == null ? "" : v.toString().replace(/\.00$/, ""));
 
-export default async function PpatDetailPage(props: Async<{ params: { id: string }; searchParams: { ok?: string } }>) {
+export default async function PpatDetailPage(props: Async<{ params: { id: string }; searchParams: { ok?: string; err?: string; d?: string } }>) {
   const { tp } = await getT();
   const { params, searchParams } = await unwrapProps(props);
   const user = await requirePermission(PERMISSIONS.VIEW_REPERTORIUM);
@@ -33,7 +33,8 @@ export default async function PpatDetailPage(props: Async<{ params: { id: string
   const d = await prisma.ppatDeed.findUnique({ where: { id: params.id }, include: { job: { select: { id: true, jobNumber: true } } } });
   if (!d) notFound();
   if (d.recordStatus === "TRASHED") redirect("/trash");
-  const duty = ppatDuty(d.deedType, d.deedDate, { holidays: await loadHolidays(d.deedDate), landRegistered: d.landRegistered });
+  const duty = ppatDuty(d.deedType, d.deedDate, { holidays: await loadHolidays(d.deedDate), landRegistered: d.landRegistered, skmhtTerm: d.skmhtTerm });
+  const cap = d.transactionValue ? ppatFeeCap(Number(d.transactionValue)) : null;
   const skmht = isSkmht(d.deedType);
 
   return (
@@ -63,16 +64,29 @@ export default async function PpatDetailPage(props: Async<{ params: { id: string
       {searchParams.ok && OK[searchParams.ok] && (
         <div className="rounded-md border border-status-on-track/40 bg-status-on-track/10 px-3 py-2 text-sm">{OK[searchParams.ok]}</div>
       )}
+      {searchParams.err === "tanggal" && (
+        <div role="alert" className="rounded-md border border-status-overdue/40 bg-status-overdue/10 px-3 py-2 text-sm">
+          {tp("Tanggal penyampaian harus antara tanggal akta dan hari ini.")}
+        </div>
+      )}
       <Card>
         <h2 className="mb-1 text-base font-bold text-foreground">{duty.title}</h2>
         <p className="mb-3 text-xs text-muted-foreground">{tp("Dasar:")} {duty.basis}{tp(". Hari kerja dihitung Senin–Jumat; periksa hari libur nasional.")}</p>
         {d.submittedToBpnAt ? (
           <p className="text-sm text-status-on-track">
             {skmht ? tp("APHT sudah dibuat") : tp("Sudah disampaikan")} {tp("pada")} {formatDate(d.submittedToBpnAt)}.
+            {!skmht && (
+              <>
+                {" "}
+                <a href={`/api/ppat/${d.id}/pemberitahuan`} className="font-medium text-primary hover:underline">
+                  {tp("Unduh surat pemberitahuan ke para pihak (Word)")}
+                </a>
+              </>
+            )}
           </p>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <StatusBadge tone={classifyDeadline(duty.due, "OPEN")} label={tp("Tenggat {0}", [formatDate(duty.due)])} />
+            {duty.due ? <StatusBadge tone={classifyDeadline(duty.due, "OPEN")} label={tp("Tenggat {0}", [formatDate(duty.due)])} /> : <span className="text-sm text-muted-foreground">{tp("Berlaku sampai kreditnya berakhir")}</span>}
             {canEdit && (
               <form action={submitPpatToBpn.bind(null, d.id)} className="flex flex-wrap items-center gap-2">
                 <input type="date" name="date" defaultValue={toDateInput(getJakartaToday())} className="rounded-md border border-border bg-background px-2 py-2 text-sm" />
@@ -109,7 +123,8 @@ export default async function PpatDetailPage(props: Async<{ params: { id: string
               sspAmount: str(d.sspAmount),
               sspdDate: toDateInput(d.sspdDate),
               sspdAmount: str(d.sspdAmount),
-              notes: d.notes ?? ""
+              notes: d.notes ?? "",
+              skmhtTerm: d.skmhtTerm ?? (d.landRegistered === false ? "3_BULAN" : "1_BULAN")
             }}
           />
             </Popup>
@@ -124,6 +139,7 @@ export default async function PpatDetailPage(props: Async<{ params: { id: string
             { label: tp("Luas tanah (m²)"), value: d.landArea },
             { label: tp("Luas bangunan (m²)"), value: d.buildingArea },
             { label: tp("Nilai transaksi (Rp)"), value: d.transactionValue && formatCurrency(d.transactionValue) },
+            ...(cap ? [{ label: tp("Batas uang jasa PPAT (termasuk saksi)"), value: `${formatCurrency(cap.max)} (${String(cap.percent).replace(".", ",")}%)` }] : []),
             { label: tp("NJOP (Rp)"), value: d.njopValue && formatCurrency(d.njopValue) },
             { label: tp("NOP PBB"), value: d.nop, wide: true },
             { label: "SSP PPh", value: [d.sspAmount && formatCurrency(d.sspAmount), d.sspDate && formatDate(d.sspDate)].filter(Boolean).join(" · ") },

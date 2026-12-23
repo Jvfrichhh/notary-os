@@ -210,6 +210,11 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
           </div>
           <InfoRow label={tp("Pekerjaan")} value={client.occupation} />
           <InfoRow label={tp("Status Perkawinan")} value={client.maritalStatus} />
+          <InfoRow label={tp("Tempat, Tanggal Lahir")} value={[client.birthPlace, client.birthDate ? formatDate(client.birthDate) : null].filter(Boolean).join(", ")} />
+          <InfoRow label={tp("Kewarganegaraan")} value={client.nationality} />
+          {client.currentAddress && <InfoRow label={tp("Alamat tempat tinggal")} value={client.currentAddress} />}
+          {client.businessField && <InfoRow label={tp("Bidang usaha")} value={client.businessField} />}
+          {client.businessLicense && <InfoRow label={tp("NIB / izin usaha")} value={client.businessLicense} />}
           {client.companyName && <InfoRow label={tp("Perusahaan")} value={client.companyName} />}
           {client.representative && (
             <div className="col-span-2">
@@ -245,7 +250,7 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
             </div>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            {client.pmpjUpdatedAt ? tp("PMPJ terakhir diperbarui {0}.", [formatDateTime(client.pmpjUpdatedAt)]) : tp("PMPJ belum diisi. Lengkapi lewat tombol Edit bila transaksinya wajib PMPJ.")}{" "}
+            {client.pmpjUpdatedAt ? tp("PMPJ terakhir diperbarui {0}.", [formatDateTime(client.pmpjUpdatedAt)]) : tp("PMPJ diisi di setiap pekerjaan, di kartu Mengenali klien (PMPJ).")}{" "}
             <a href={`/api/clients/${client.id}/pmpj-form`} className="font-medium text-primary hover:underline">
               {tp("Unduh formulir PMPJ (Word)")}
             </a>

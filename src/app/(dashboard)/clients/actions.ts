@@ -12,7 +12,7 @@ import { firstActiveNotaryId } from "@/lib/jobDefaults";
 import { isNotary } from "@/lib/trash";
 import { fromDateInput } from "@/lib/format";
 import { createPortalAccountForNewClient } from "@/lib/portalAccounts";
-import { createInvoiceForJob } from "@/lib/billing";
+import { createInvoiceForJob, parseMoney } from "@/lib/billing";
 import { normalizeClientName } from "@/lib/clientNames";
 
 const clientSchema = z.object({
@@ -30,41 +30,39 @@ const clientSchema = z.object({
 });
 
 const MARITAL = ["Belum Kawin", "Kawin", "Cerai Hidup", "Cerai Mati"];
-const RISK = ["RENDAH", "SEDANG", "TINGGI"];
 
 /**
- * Isian status perkawinan, wakil badan usaha, dan PMPJ (Prinsip Mengenali
- * Pengguna Jasa) dari form. Semua opsional; nilai di luar pilihan diabaikan.
+ * Status perkawinan, wakil badan usaha, dan identitas lengkap untuk PMPJ (Permenkum 10/2026 Pasal 7).
+ * Sumber dana, risiko, dan pemeriksaan lain dicatat per pekerjaan (jobs/pmpj-actions.ts).
  */
-function profileFromForm(formData: FormData, userId: string, before?: Record<string, unknown> | null) {
+function profileFromForm(formData: FormData) {
   const text = (k: string, max: number) => {
     const v = String(formData.get(k) ?? "").trim().slice(0, max);
     return v === "" ? null : v;
   };
-  const pick = (k: string, allowed: string[]) => {
-    const v = String(formData.get(k) ?? "").trim();
-    return allowed.includes(v) ? v : null;
-  };
-  const pmpj = {
-    sourceOfFunds: text("sourceOfFunds", 120),
-    transactionPurpose: text("transactionPurpose", 200),
-    beneficialOwner: text("beneficialOwner", 300),
-    isPep: formData.get("isPep") === "on",
-    riskLevel: pick("riskLevel", RISK)
-  };
-  const filled = Boolean(pmpj.sourceOfFunds || pmpj.transactionPurpose || pmpj.beneficialOwner || pmpj.isPep || pmpj.riskLevel);
-  const changed = !before || (Object.keys(pmpj) as (keyof typeof pmpj)[]).some((k) => (before[k] ?? (k === "isPep" ? false : null)) !== pmpj[k]);
+  const marital = String(formData.get("maritalStatus") ?? "").trim();
   return {
-    maritalStatus: pick("maritalStatus", MARITAL),
+    maritalStatus: MARITAL.includes(marital) ? marital : null,
     representative: text("representative", 200),
-    ...pmpj,
-    // Cap waktu PMPJ hanya bergerak bila isinya memang diisi/diubah.
-    ...(filled && changed ? { pmpjUpdatedAt: new Date(), pmpjUpdatedById: userId } : {})
+    birthPlace: text("birthPlace", 100),
+    birthDate: fromDateInput(String(formData.get("birthDate") ?? "")),
+    nationality: text("nationality", 60),
+    currentAddress: text("currentAddress", 300),
+    businessField: text("businessField", 200),
+    businessLicense: text("businessLicense", 100)
   };
 }
 
+/** Tanggal lahir masuk akal? (kosong boleh) */
+function birthDateError(formData: FormData): string | null {
+  const raw = String(formData.get("birthDate") ?? "").trim();
+  if (!raw) return null;
+  const d = fromDateInput(raw);
+  return !d || d.getTime() > Date.now() || d.getUTCFullYear() < 1900 ? "Tanggal lahir tidak benar." : null;
+}
+
 export type ClientFormState = {
-  errors?: Partial<Record<keyof z.infer<typeof clientSchema> | "serviceTypeId", string[]>>;
+  errors?: Partial<Record<keyof z.infer<typeof clientSchema> | "serviceTypeId" | "birthDate", string[]>>;
   formError?: string;
   /** NIK sudah dipakai klien lain -> form menampilkan pilihan "tetap simpan". */
   duplicateNik?: boolean;
@@ -113,9 +111,9 @@ async function createJobFromForm(clientId: string, service: { id: string; name: 
     userId
   );
   // Biaya jasa diisi -> tagihan langsung dibuat (+ kuitansi DP bila sudah dibayar).
-  const fee = Math.round(Number(String(formData.get("jobFee") ?? "").replace(/\D/g, "")) || 0);
+  const fee = parseMoney(formData.get("jobFee"));
   if (fee > 0 && (await userHasPermission(userId, PERMISSIONS.EDIT_FINANCE))) {
-    const dp = Math.round(Number(String(formData.get("jobDp") ?? "").replace(/\D/g, "")) || 0);
+    const dp = parseMoney(formData.get("jobDp"));
     const method = String(formData.get("jobDpMethod") ?? "").trim() || null;
     await createInvoiceForJob({ clientId, jobId: job.id, total: fee, downPayment: dp, method, userId });
   }
@@ -181,6 +179,11 @@ export async function createClient(_prevState: ClientFormState, formData: FormDa
   if (!parsed.success) {
     return { errors: parsed.error.flatten().fieldErrors };
   }
+  const lahirSalah = birthDateError(formData);
+  if (lahirSalah) return { errors: { birthDate: [lahirSalah] } };
+  // NIK 16 angka; paspor (WNA) memuat huruf dan tidak diperiksa panjangnya.
+  const nikAngka = String(formData.get("nik") ?? "").replace(/[\s.-]/g, "");
+  if (nikAngka && /^\d+$/.test(nikAngka) && nikAngka.length !== 16) return { errors: { nik: [`NIK harus 16 angka (sekarang ${nikAngka.length}).`] } };
 
   // Bagian "Langsung buat job": divalidasi SEBELUM klien disimpan supaya
   // tidak ada klien tersimpan setengah jalan karena layanan belum dipilih.
@@ -266,7 +269,7 @@ export async function createClient(_prevState: ClientFormState, formData: FormDa
           npwp: toNullable(data.npwp),
           occupation: toNullable(data.occupation),
           notes: toNullable(data.notes),
-          ...profileFromForm(formData, user.id),
+          ...profileFromForm(formData),
           createdBy: user.id,
           // Persetujuan pemrosesan data pribadi (UU PDP) dicatat saat pendaftaran.
           dataConsentAt: new Date(),
@@ -364,6 +367,11 @@ export async function updateClient(
   if (!parsed.success) {
     return { errors: parsed.error.flatten().fieldErrors };
   }
+  const lahirSalah = birthDateError(formData);
+  if (lahirSalah) return { errors: { birthDate: [lahirSalah] } };
+  // NIK 16 angka; paspor (WNA) memuat huruf dan tidak diperiksa panjangnya.
+  const nikAngka = String(formData.get("nik") ?? "").replace(/[\s.-]/g, "");
+  if (nikAngka && /^\d+$/.test(nikAngka) && nikAngka.length !== 16) return { errors: { nik: [`NIK harus 16 angka (sekarang ${nikAngka.length}).`] } };
 
   const before = await prisma.client.findUnique({ where: { id: clientId } });
   if (!before) {
@@ -400,7 +408,7 @@ export async function updateClient(
       npwp: toNullable(data.npwp),
       occupation: toNullable(data.occupation),
       notes: toNullable(data.notes),
-      ...profileFromForm(formData, user.id, before as unknown as Record<string, unknown>)
+      ...profileFromForm(formData)
     }
   });
 

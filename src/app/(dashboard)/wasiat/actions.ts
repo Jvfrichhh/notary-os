@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { requireUser } from "@/lib/session";
+import { officialDateError } from "@/lib/format";
 
 function toNullable(value: FormDataEntryValue | null | undefined) {
   const v = typeof value === "string" ? value.trim() : "";
@@ -18,7 +19,11 @@ const WASIAT_STATUSES = ["DIBUAT", "DICATAT", "DILAPORKAN", "BUKTI_TERSEDIA"] as
 const schema = z.object({
   clientId: z.string().min(1, "Klien wajib dipilih"),
   deedNumber: z.string().optional(),
-  date: z.string().optional(),
+  // Tanggal menentukan laporan bulan mana ke Daftar Pusat Wasiat: tanpa tanggal, wasiat tidak ikut terlapor.
+  date: z.string({ required_error: "Tanggal akta wasiat wajib diisi." }).superRefine((v, ctx) => {
+    const e = officialDateError(v, "Tanggal akta wasiat");
+    if (e) ctx.addIssue({ code: "custom", message: e });
+  }),
   wasiatType: z.string().optional(),
   repertoriumId: z.string().optional(),
   jobId: z.string().optional(),
@@ -78,7 +83,7 @@ export async function createWasiat(_prevState: WasiatFormState, formData: FormDa
     data: {
       clientId: data.clientId,
       deedNumber: toNullable(data.deedNumber ?? ""),
-      date: data.date ? new Date(data.date) : null,
+      date: new Date(`${data.date}T00:00:00.000Z`),
       wasiatType: toNullable(data.wasiatType ?? ""),
       repertoriumId: toNullable(data.repertoriumId ?? ""),
       jobId,
@@ -127,7 +132,7 @@ export async function updateWasiat(id: string, _prevState: WasiatFormState, form
     where: { id },
     data: {
       deedNumber: toNullable(data.deedNumber ?? ""),
-      date: data.date ? new Date(data.date) : null,
+      date: new Date(`${data.date}T00:00:00.000Z`),
       wasiatType: toNullable(data.wasiatType ?? ""),
       repertoriumId: toNullable(data.repertoriumId ?? ""),
       status: data.status,

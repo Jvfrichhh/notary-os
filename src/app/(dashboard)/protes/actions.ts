@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { requireUser } from "@/lib/session";
+import { officialDateError } from "@/lib/format";
+import { parseMoney } from "@/lib/billing";
 
 const INSTRUMENTS = ["Wesel", "Cek", "Surat Sanggup"];
 const REASONS = ["Non-akseptasi", "Non-pembayaran"];
@@ -21,7 +23,7 @@ export async function createProtes(_prev: PopupFormState, formData: FormData): P
   const againstName = get("againstName");
   const instrumentType = get("instrumentType");
   const reason = get("reason");
-  const amountRaw = get("amount").replace(/[^\d]/g, "");
+  const amount = parseMoney(get("amount"));
   if (
     !number ||
     number.length > 60 ||
@@ -33,6 +35,8 @@ export async function createProtes(_prev: PopupFormState, formData: FormData): P
   ) {
     return { error: "Lengkapi nomor, tanggal, pemohon, pihak yang diprotes, jenis surat, dan alasan." };
   }
+  const dateError = officialDateError(date, "Tanggal protes");
+  if (dateError) return { error: dateError };
   if (await prisma.protes.findUnique({ where: { number }, select: { id: true } })) return { error: "Nomor ini sudah dipakai. Ganti nomornya." };
   const row = await prisma.protes.create({
     data: {
@@ -42,7 +46,7 @@ export async function createProtes(_prev: PopupFormState, formData: FormData): P
       againstName,
       instrumentType,
       instrumentNumber: get("instrumentNumber") || null,
-      amount: amountRaw ? Number(amountRaw) : null,
+      amount: amount > 0 ? amount : null,
       reason,
       notes: get("notes") || null,
       createdById: user.id

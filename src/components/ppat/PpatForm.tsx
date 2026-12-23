@@ -2,6 +2,7 @@ import { PPAT_DEED_TYPES } from "@/lib/serviceOptions";
 import { PopupForm, type PopupFormState } from "@/components/popup/PopupForm";
 import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { getT } from "@/lib/i18n/server";
+import { SKMHT_TERMS } from "@/lib/ppat";
 
 const cls = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30";
 
@@ -22,6 +23,8 @@ export interface PpatDefaults {
   sspdDate?: string;
   sspdAmount?: string;
   notes?: string;
+  /** SKMHT: 1_BULAN / 3_BULAN / POKOK. */
+  skmhtTerm?: string;
 }
 
 function F({ label, name, d, type = "text", wide, help, numeric, required }: { label: string; name: keyof PpatDefaults; d: PpatDefaults; type?: string; wide?: boolean; help?: string; numeric?: boolean; required?: boolean }) {
@@ -90,6 +93,16 @@ export async function PpatForm({
         <F label={tp("Luas tanah (m²)")} name="landArea" d={d} />
         <F label={tp("Luas bangunan (m²)")} name="buildingArea" d={d} />
         <F label={tp("NOP PBB")} name="nop" d={d} wide />
+        <label className="sm:col-span-2">
+          <span className="mb-1 block text-xs text-muted-foreground">{tp("Khusus SKMHT: masa berlaku")}</span>
+          <select name="skmhtTerm" defaultValue={d.skmhtTerm ?? "1_BULAN"} className={cls}>
+            {SKMHT_TERMS.map((t) => (
+              <option key={t.key} value={t.key}>
+                {tp(t.label)}
+              </option>
+            ))}
+          </select>
+        </label>
       </fieldset>
 
       <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-4">

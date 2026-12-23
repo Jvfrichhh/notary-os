@@ -67,6 +67,9 @@ export interface PrefillContext {
     /** Pekerjaan sesuai KTP & NPWP dari data klien (ikut tersalin ke identitas penghadap). */
     occupation?: string | null;
     npwp?: string | null;
+    birthPlace?: string | null;
+    birthDate?: Date | null;
+    nationality?: string | null;
     /** Hasil baca KTP klien oleh AI (bila ada), untuk melengkapi identitas. */
     ktp?: Partial<Person>;
   };
@@ -80,7 +83,9 @@ export function personFromClient(c: PrefillContext["client"]): Person {
     nik: c.nik ?? "",
     alamat: c.address ?? "",
     kota: c.city ?? "",
-    kewarganegaraan: "Indonesia",
+    tempatLahir: c.birthPlace ?? "",
+    tanggalLahir: c.birthDate ? new Date(c.birthDate).toISOString().slice(0, 10) : "",
+    kewarganegaraan: c.nationality || "Indonesia",
     pekerjaan: c.occupation ?? "",
     npwp: c.npwp ?? ""
   };

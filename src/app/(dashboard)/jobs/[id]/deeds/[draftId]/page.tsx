@@ -18,6 +18,7 @@ import { stagesFor } from "@/lib/ppatStages";
 import { formatDateTime } from "@/lib/format";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
+import { missingPmpj } from "@/lib/pmpj";
 import { isNotary as isNotaryRole } from "@/lib/trash";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +47,8 @@ export default async function DeedDraftPage(props: Async<{
           jobNumber: true,
           status: true,
           notes: true,
-          client: { select: { id: true, fullName: true, pmpjUpdatedAt: true, _count: { select: { accounts: { where: { isActive: true } } } } } }
+          pmpj: true,
+          client: { include: { _count: { select: { accounts: { where: { isActive: true } } } } } }
         }
       },
       reviews: { orderBy: { sharedAt: "desc" }, take: 1 },
@@ -60,6 +62,7 @@ export default async function DeedDraftPage(props: Async<{
   // Isi akta yang sudah disahkan = protokol notaris: hanya pemegang view_minuta.
   if (finalized && !(await userHasPermission(user.id, PERMISSIONS.VIEW_MINUTA))) notFound();
   const isPpat = !!template.ppat;
+  const pmpjMissing = missingPmpj(draft.job.pmpj, draft.job.client);
   const labels = variantLabels(template);
   const canEdit = canEditJobs && !finalized;
   const data = (draft.data ?? {}) as DeedData;
@@ -231,7 +234,8 @@ export default async function DeedDraftPage(props: Async<{
           ppat={isPpat}
           blanks={blanks}
           pajakBelum={pajakBelum}
-          pmpjHref={draft.job.client.pmpjUpdatedAt ? null : `/clients/${draft.job.client.id}/edit`}
+          pmpjHref={pmpjMissing.length ? `/jobs/${draft.job.id}#pmpj` : null}
+          pmpjMissing={pmpjMissing}
           review={review}
           plannedTanggal={typeof data.tanggalAkta === "string" && data.tanggalAkta !== todayJakarta ? data.tanggalAkta : undefined}
         />

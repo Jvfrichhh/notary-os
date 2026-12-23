@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { addTitipan, voidTitipan, type TitipanState } from "@/app/(dashboard)/payments/titipan-actions";
 import { TITIPAN_KINDS } from "@/lib/titipan";
@@ -88,6 +88,32 @@ function TitipanForm({ paymentId }: { paymentId: string }) {
   );
 }
 
+/** Batalkan satu catatan (dengan alasan); penolakan ditampilkan sebagai pesan. */
+function VoidButton({ id }: { id: string }) {
+  const tp = usePhrase();
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => {
+        const why = window.prompt(tp("Alasan membatalkan catatan ini?"), tp("Salah catat"));
+        if (!why) return;
+        const fd = new FormData();
+        fd.set("reason", why);
+        start(async () => {
+          const r = await voidTitipan(id, {}, fd);
+          if (r.error) window.alert(tp(r.error));
+          else if (r.ok) toast(tp(r.ok));
+        });
+      }}
+      className="text-xs font-medium text-muted-foreground hover:text-status-overdue disabled:opacity-60"
+    >
+      {tp("Batalkan")}
+    </button>
+  );
+}
+
 /** Buku Titipan satu tagihan: uang titipan diterima & disetor, dengan saldo yang masih dipegang kantor. */
 export function TitipanBook({ paymentId, rows, expected, canEdit }: { paymentId: string; rows: TitipanRow[]; expected: number; canEdit: boolean }) {
   const tp = usePhrase();
@@ -132,19 +158,7 @@ export function TitipanBook({ paymentId, rows, expected, canEdit }: { paymentId:
                 {r.voidedAt && <span className="text-xs text-status-overdue"> · {tp("dibatalkan")}: {r.voidReason}</span>}
               </div>
               {canEdit && !r.voidedAt && (
-                <form
-                  action={voidTitipan.bind(null, r.id)}
-                  onSubmit={(e) => {
-                    const why = window.prompt(tp("Alasan membatalkan catatan ini?"), tp("Salah catat"));
-                    if (!why) return e.preventDefault();
-                    (e.currentTarget.elements.namedItem("reason") as HTMLInputElement).value = why;
-                  }}
-                >
-                  <input type="hidden" name="reason" />
-                  <button type="submit" className="text-xs font-medium text-muted-foreground hover:text-status-overdue">
-                    {tp("Batalkan")}
-                  </button>
-                </form>
+                <VoidButton id={r.id} />
               )}
             </li>
           ))}

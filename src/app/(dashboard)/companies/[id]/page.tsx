@@ -11,7 +11,8 @@ import { Facts } from "@/components/ui/Facts";
 import { holdersOf, officersOf } from "@/lib/companies";
 import { CompanyForm } from "@/components/companies/CompanyForm";
 import { companyToForm } from "@/lib/companyForm";
-import { formatCurrency, formatDate, formatStatusLabel } from "@/lib/format";
+import { formatCurrency, formatDate, formatStatusLabel, getJakartaToday } from "@/lib/format";
+import { companyDuties } from "@/lib/companyCompliance";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +68,7 @@ export default async function CompanyPage(props: Async<{ params: { id: string } 
             { label: tp("Nilai nominal per saham"), value: c.nilaiNominal && formatCurrency(c.nilaiNominal) },
             { label: tp("Pemegang saham"), value: holders.map((h) => `${h.nama} — ${h.jumlah.toLocaleString("id-ID")} ${tp("saham")}${total ? ` (${((h.jumlah / total) * 100).toFixed(1)}%)` : ""}`).join("\n"), wide: true },
             { label: tp("Pengurus"), value: officersOf(c.pengurus).map((o) => `${o.jabatan}: ${o.nama}`).join("\n"), wide: true },
+            { label: tp("Kewajiban tahunan"), value: companyDuties(c, getJakartaToday()).map((d) => tp(d.text, d.args)).join("\n"), wide: true },
             { label: tp("Catatan"), value: c.notes, wide: true }
           ]}
         />

@@ -76,7 +76,7 @@ export const pendirianCv: DeedTemplate = {
     if (total > 0 && Math.abs(total - 100) > 0.001) n.push(`Jumlah bagian laba ${total}% — harus tepat 100%.`);
     if (!list(d.pasif).length) n.push("CV wajib mempunyai paling sedikit satu sekutu komanditer.");
     n.push("Pastikan nama CV sudah diajukan/disetujui di Sistem Administrasi Badan Usaha (AHU) sebelum penandatanganan.");
-    n.push("Pendaftaran CV diajukan melalui AHU Online paling lambat 60 hari sejak akta ditandatangani (Permenkumham 17/2018).");
+    n.push("Pendaftaran CV diajukan melalui AHU Online paling lambat 60 hari sejak akta ditandatangani (Permenkum 24/2026 Pasal 104).");
     n.push("Template ini rumusan umum (belum dari contoh akta kantor); sesuaikan ketentuan pengurusan, pembagian laba, dan keluar-masuk sekutu.");
     return n;
   },

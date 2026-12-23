@@ -11,9 +11,10 @@ import { writeAuditLog } from "@/lib/audit";
 import { getDeedTemplate } from "@/lib/deeds/registry";
 import { syncDraftToVault } from "@/lib/deeds/vault";
 import { autoSetJobStatus, notifyJobPeople } from "@/lib/jobAutomation";
-import { nextDeedNumber } from "@/lib/deeds/numbering";
+import { deedOrderIssues, nextDeedNumber, ppatOrderIssues } from "@/lib/deeds/numbering";
+import { missingPmpj } from "@/lib/pmpj";
 import { nextPpatSequence, registerPpatDeed } from "@/lib/ppat";
-import { fromDateInput } from "@/lib/format";
+import { fromDateInput, officialDateError } from "@/lib/format";
 import { createStatutoryTasks } from "@/lib/compliance/statutory";
 import { draftHash, reviewState } from "@/lib/deeds/review";
 import { renderDeed } from "@/lib/deeds/render";
@@ -46,7 +47,7 @@ function sameJson(a: unknown, b: unknown): boolean {
 const MAX_DATA_BYTES = 200_000;
 
 /** Kolom klien yang disalin ke identitas penghadap. */
-const CLIENT_FOR_DEED = { fullName: true, nik: true, address: true, city: true, companyName: true, clientType: true, occupation: true, npwp: true } as const;
+const CLIENT_FOR_DEED = { fullName: true, nik: true, address: true, city: true, companyName: true, clientType: true, occupation: true, npwp: true, birthPlace: true, birthDate: true, nationality: true } as const;
 
 /** Jenis perubahan PT yang dipilih saat membuat pekerjaan (tersimpan di keterangan job). */
 function parsePtChanges(description: string | null): string[] {
@@ -305,6 +306,8 @@ export async function deleteDeedDraft(draftId: string) {
 
 export interface FinalizeState {
   error?: string;
+  /** Hal yang perlu ditegaskan Notaris (kotak centang) sebelum akta boleh disahkan. */
+  confirm?: { name: string; text: string }[];
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -328,7 +331,9 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
   const nomor = String(formData.get("nomor") ?? "").trim().replace(/\.$/, "");
   const tanggal = String(formData.get("tanggal") ?? "").trim();
   if (!/^\d{1,4}$/.test(nomor)) return { error: "Nomor akta harus angka, mis. 12." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return { error: "Tanggal akta wajib diisi." };
+  const tanggalSalah = officialDateError(tanggal);
+  if (tanggalSalah) return { error: tanggalSalah };
+  if (formData.get("cekBaca") !== "on") return { error: "Centang bahwa akta sudah dibacakan di hadapan penghadap dan saksi." };
   if (formData.get("ditandatangani") !== "on") return { error: "Centang konfirmasi bahwa akta sudah ditandatangani." };
 
   const draft = await prisma.deedDraft.findUnique({
@@ -368,13 +373,39 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
       }
     }
   }
-  // PMPJ (Permenkumham 9/2017): data pengenalan pengguna jasa harus sudah diisi sebelum akta disahkan.
-  const klien = await prisma.client.findUnique({ where: { id: draft.job.clientId }, select: { pmpjUpdatedAt: true, riskLevel: true } });
-  const pmpjBelum = !klien?.pmpjUpdatedAt;
-  if (pmpjBelum && formData.get("abaikanPmpj") !== "on") {
-    return { error: "PMPJ klien belum diisi (sumber dana, tujuan transaksi, pemilik manfaat, tingkat risiko). Lengkapi di halaman klien > Edit, atau centang konfirmasi PMPJ." };
+  if (!template.ppat && formData.get("cekSidik") !== "on") return { error: "Centang bahwa sidik jari penghadap sudah dilekatkan pada minuta." };
+  const signingChecks = { dibacakan: true, ditandatangani: true, ...(template.ppat ? {} : { sidikJari: true }), dicatat: new Date().toISOString(), oleh: user.name ?? user.id };
+
+  // PMPJ pekerjaan ini (Permenkum 10/2026): identitas, risiko, bertemu langsung, cek daftar, analisis.
+  const klien = await prisma.client.findUniqueOrThrow({ where: { id: draft.job.clientId } });
+  const pmpjBelum = missingPmpj(await prisma.pmpjCheck.findUnique({ where: { jobId: draft.job.id } }), klien);
+  if (pmpjBelum.length && formData.get("abaikanPmpj") !== "on") {
+    return { error: "PMPJ pekerjaan ini belum lengkap. Lengkapi di halaman pekerjaan, atau centang konfirmasi PMPJ." };
   }
-  const pengaman = { isianKosong: kosong, persetujuanKlien: persetujuan, pajakBelum, pmpjBelum };
+
+  // Hal yang tidak otomatis salah tetapi harus disadari Notaris sebelum akta dikunci.
+  const confirm: { name: string; text: string }[] = [];
+  const ask = (name: string, text: string) => {
+    if (formData.get(name) !== "on") confirm.push({ name, text });
+  };
+  const urutan = template.ppat ? await ppatOrderIssues(Number(nomor), tanggal) : await deedOrderIssues(Number(nomor), tanggal);
+  if (urutan.length) ask("abaikanUrutan", `Urutan nomor akta: ${urutan.join("; ")}. Centang bila memang benar (mis. akta lain belum dicatat di Nexora).`);
+  const aktaDate = new Date(`${tanggal}T00:00:00.000Z`);
+  const rapatRaw = (draft.data as Record<string, unknown> | null)?.tanggalRapat;
+  const rapat = typeof rapatRaw === "string" ? fromDateInput(rapatRaw) : null;
+  if (rapat && !template.ppat) {
+    const jarak = Math.round((aktaDate.getTime() - rapat.getTime()) / 86400000);
+    if (jarak < 0) return { error: "Tanggal rapat di draft lebih baru daripada tanggal akta. Perbaiki salah satunya." };
+    if (jarak > 30) ask("abaikanRapat", `Rapat sudah ${jarak} hari sebelum akta ini. Keputusan RUPS PT tidak boleh lagi dinyatakan dalam akta setelah lewat 30 hari (UUPT Pasal 21 ayat 5-6). Centang hanya bila aturan itu tidak berlaku untuk akta ini.`);
+  }
+  if (template.ppat) {
+    const cek = await prisma.ppatStage.findUnique({ where: { jobId_step: { jobId: draft.job.id, step: "CEK_SERTIFIKAT" } }, select: { doneAt: true } });
+    const umur = cek ? Math.floor((aktaDate.getTime() - cek.doneAt.getTime()) / 86400000) : null;
+    if (umur === null) ask("abaikanCek", "Pengecekan sertipikat belum ditandai selesai. PPAT wajib mengecek ke Kantor Pertanahan sebelum membuat akta. Centang hanya bila sudah dicek.");
+    else if (umur > 7) ask("abaikanCek", `Pengecekan sertipikat sudah ${umur} hari sebelum akta. Hasil cek berlaku 7 hari kalender (Permen ATR 19/2020). Centang bila sudah dicek ulang.`);
+  }
+  if (confirm.length) return { error: "Ada yang perlu ditegaskan dulu. Periksa daftar di bawah.", confirm };
+  const pengaman = { isianKosong: kosong, persetujuanKlien: persetujuan, pajakBelum, pmpjBelum, urutan, rapat: rapatRaw ?? undefined };
 
   // Akta PPAT: nomor urut per tahun di Buku Daftar Akta PPAT (bukan repertorium notaris).
   if (template.ppat) {
@@ -414,7 +445,8 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
           sspdDate: reg.sspdDate ? fromDateInput(reg.sspdDate) : null,
           sspdAmount: reg.sspdAmount,
           notes: null,
-          landRegistered: reg.landRegistered ?? null
+          landRegistered: reg.landRegistered ?? null,
+          signingChecks
         },
         user.id,
         seq
@@ -475,7 +507,8 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
           clientId: draft.job.clientId,
           jobId: draft.job.id,
           notaryId: user.id,
-          status: "DONE"
+          status: "DONE",
+          signingChecks
         }
       });
       const seq = await tx.$queryRaw<{ value: number }[]>`
@@ -529,7 +562,8 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
     jobId: draft.job.id,
     deedNumber,
     deedDate,
-    assigneeId: jobInfo?.picId ?? user.id
+    assigneeId: jobInfo?.picId ?? user.id,
+    meetingDate: rapat
   });
   // Berita Acara Pembetulan: otomatis tercatat pada akta asal (bila nomor & tanggalnya cocok di arsip).
   if (draft.templateKey === "ba_pembetulan") {

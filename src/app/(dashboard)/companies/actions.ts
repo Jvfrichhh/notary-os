@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
+import { parseMoney } from "@/lib/billing";
+import { fromDateInput, getJakartaToday } from "@/lib/format";
 import { COMPANY_TYPES, holdersOf, officersOf } from "@/lib/companies";
 
 export interface CompanyFormState {
@@ -14,7 +16,7 @@ export interface CompanyFormState {
 }
 
 const money = (v: FormDataEntryValue | null) => {
-  const n = Number(String(v ?? "").replace(/[^\d]/g, ""));
+  const n = parseMoney(v);
   return n > 0 ? n : null;
 };
 const text = (v: FormDataEntryValue | null) => {
@@ -39,7 +41,14 @@ export async function saveCompany(id: string | null, _prev: CompanyFormState, fo
   } catch {
     return { error: "Daftar pemegang saham / pengurus tidak terbaca." };
   }
+  const tahunRaw = text(formData.get("annualReportYear"));
+  const tahun = tahunRaw ? Number(tahunRaw) : null;
+  if (tahun !== null && (!Number.isInteger(tahun) || tahun < 2000 || tahun >= getJakartaToday().getUTCFullYear() + 1)) return { error: "Tahun buku laporan tahunan tidak benar." };
+  const bo = fromDateInput(String(formData.get("beneficialOwnerReportedAt") ?? ""));
+  if (bo && bo > getJakartaToday()) return { error: "Tanggal pembaruan pemilik manfaat belum terjadi." };
   const data = {
+    annualReportYear: tahun,
+    beneficialOwnerReportedAt: bo,
     jenis: (COMPANY_TYPES as readonly string[]).includes(jenis) ? jenis : "PT",
     nama,
     kedudukan: text(formData.get("kedudukan")),

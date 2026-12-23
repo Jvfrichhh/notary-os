@@ -4,6 +4,7 @@ import { getFileStorage } from "@/lib/storage";
 import { writeAuditLog } from "@/lib/audit";
 import { zip } from "@/lib/deeds/zip";
 import { buildSimpleDocx, type DocBlock } from "@/lib/office/simpleDocx";
+import { splitAppearers } from "@/lib/appearers";
 import { formatDate } from "@/lib/format";
 import { NOTARIS } from "@/lib/deeds/common";
 
@@ -90,7 +91,7 @@ export async function exportProtocolYear(year: number, userId: string) {
 
   const [repertorium, legalisasi, waarmerking, wasiat] = await Promise.all([
     prisma.repertorium.findMany({
-      where: { year, recordStatus: "ACTIVE" },
+      where: { year, recordStatus: { not: "TRASHED" } },
       orderBy: { sequenceNumber: "asc" },
       select: {
         sequenceNumber: true,
@@ -106,9 +107,9 @@ export async function exportProtocolYear(year: number, userId: string) {
         }
       }
     }),
-    prisma.legalisasi.findMany({ where: { date: range, recordStatus: "ACTIVE" }, orderBy: { date: "asc" }, select: { number: true, date: true, serviceType: true, client: { select: { fullName: true } } } }),
-    prisma.waarmerking.findMany({ where: { date: range, recordStatus: "ACTIVE" }, orderBy: { date: "asc" }, select: { number: true, date: true, serviceType: true, client: { select: { fullName: true } } } }),
-    prisma.wasiat.findMany({ where: { date: range, recordStatus: "ACTIVE" }, orderBy: { date: "asc" }, select: { deedNumber: true, date: true, wasiatType: true, client: { select: { fullName: true } } } })
+    prisma.legalisasi.findMany({ where: { date: range, recordStatus: { not: "TRASHED" } }, orderBy: { date: "asc" }, select: { number: true, date: true, serviceType: true, client: { select: { fullName: true } } } }),
+    prisma.waarmerking.findMany({ where: { date: range, recordStatus: { not: "TRASHED" } }, orderBy: { date: "asc" }, select: { number: true, date: true, serviceType: true, client: { select: { fullName: true } } } }),
+    prisma.wasiat.findMany({ where: { date: range, recordStatus: { not: "TRASHED" } }, orderBy: { date: "asc" }, select: { deedNumber: true, date: true, wasiatType: true, client: { select: { fullName: true } } } })
   ]);
 
   const files: { name: string; data: Buffer | string }[] = [];
@@ -148,9 +149,11 @@ export async function exportProtocolYear(year: number, userId: string) {
       { title: `Repertorium ${year}` }
     )
   });
-  const klapper = repertorium
-    .flatMap((r) => r.appearerName.split(/,\s*/).filter(Boolean).map((n) => ({ n: n.trim(), r })))
-    .sort((a, b) => a.n.localeCompare(b.n, "id"));
+  // Klapper memuat akta dan surat yang disahkan/legalisasi (UUJN Pasal 59).
+  const klapper = [
+    ...repertorium.flatMap((r) => splitAppearers(r.appearerName).map((n) => [n, r.deedType, r.deed.deedNumber, formatDate(r.deedDate), String(r.sequenceNumber)])),
+    ...legalisasi.map((l) => [l.client.fullName, `Legalisasi${l.serviceType ? `: ${l.serviceType}` : ""}`, l.number, formatDate(l.date), "-"])
+  ].sort((a, b) => a[0]!.localeCompare(b[0]!, "id"));
   files.push({
     name: `Klapper_${year}.docx`,
     data: buildSimpleDocx(
@@ -158,9 +161,9 @@ export async function exportProtocolYear(year: number, userId: string) {
         title(`KLAPPER (DAFTAR NAMA PENGHADAP) TAHUN ${year}`),
         {
           t: "table",
-          header: ["Nama Penghadap / Pihak", "Sifat Akta", "No. Akta", "Tanggal", "No. Urut"],
+          header: ["Nama Penghadap / Pihak", "Sifat Akta / Surat", "Nomor", "Tanggal", "No. Urut"],
           widths: [4, 3, 1.3, 1.4, 1],
-          rows: klapper.map(({ n, r }) => [n, r.deedType, r.deed.deedNumber, formatDate(r.deedDate), String(r.sequenceNumber)])
+          rows: klapper
         }
       ],
       { title: `Klapper ${year}` }

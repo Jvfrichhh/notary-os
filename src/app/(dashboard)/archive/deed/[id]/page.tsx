@@ -45,10 +45,10 @@ export default async function DeedDetailPage(props: Async<{ params: { id: string
       client: true,
       job: true,
       notary: true,
-      minuta: { orderBy: { createdAt: "desc" } },
-      salinan: { orderBy: { createdAt: "desc" } },
-      grosse: { orderBy: { createdAt: "desc" } },
-      kutipan: { orderBy: { createdAt: "desc" } },
+      minuta: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" } },
+      salinan: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" } },
+      grosse: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" } },
+      kutipan: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" } },
       corrections: { orderBy: { baDate: "desc" } },
       repertorium: true
     }

@@ -7,8 +7,9 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
-import { fromDateInput, getJakartaToday } from "@/lib/format";
-import { markSubmittedToBpn, registerPpatDeed, type PpatInput } from "@/lib/ppat";
+import { formatDate, fromDateInput, getJakartaToday, officialDateError } from "@/lib/format";
+import { parseMoney } from "@/lib/billing";
+import { SKMHT_TERMS, isSkmht, markSubmittedToBpn, registerPpatDeed, syncPpatDutyTask, type PpatInput } from "@/lib/ppat";
 import { PPAT_DEED_TYPES } from "@/lib/serviceOptions";
 
 const txt = (f: FormData, k: string, max = 300) => {
@@ -16,8 +17,9 @@ const txt = (f: FormData, k: string, max = 300) => {
   return v || null;
 };
 const money = (f: FormData, k: string) => {
-  const v = String(f.get(k) ?? "").replace(/\D/g, "");
-  return v ? Number(v) : null;
+  // "1.500.000,00" = 1500000 (angka di belakang koma bukan bagian rupiahnya).
+  const n = parseMoney(f.get(k));
+  return n > 0 ? n : null;
 };
 const date = (f: FormData, k: string) => fromDateInput(String(f.get(k) ?? ""));
 
@@ -44,7 +46,8 @@ function parse(f: FormData): Omit<PpatInput, "jobId" | "clientId"> | null {
     sspAmount: money(f, "sspAmount"),
     sspdDate: date(f, "sspdDate"),
     sspdAmount: money(f, "sspdAmount"),
-    notes: txt(f, "notes", 1000)
+    notes: txt(f, "notes", 1000),
+    skmhtTerm: isSkmht(deedType) ? (SKMHT_TERMS.find((t) => t.key === f.get("skmhtTerm"))?.key ?? "1_BULAN") : null
   };
 }
 
@@ -54,6 +57,8 @@ export async function createPpatDeed(_prev: PopupFormState, formData: FormData):
   const jobId = txt(formData, "jobId", 40);
   const data = parse(formData);
   if (!data) return { error: "Lengkapi tanggal, perbuatan hukum, dan kedua pihak." };
+  const dateError = officialDateError(String(formData.get("deedDate") ?? ""));
+  if (dateError) return { error: dateError };
   let clientId: string | null = null;
   if (jobId) {
     const job = await prisma.job.findUnique({ where: { id: jobId }, select: { clientId: true } });
@@ -79,11 +84,14 @@ export async function updatePpatDeed(id: string, _prev: PopupFormState, formData
   await assertPermission(user.id, PERMISSIONS.EDIT_REPERTORIUM);
   const data = parse(formData);
   if (!data) return { error: "Lengkapi tanggal, perbuatan hukum, dan kedua pihak." };
+  const dateError = officialDateError(String(formData.get("deedDate") ?? ""));
+  if (dateError) return { error: dateError };
   const before = await prisma.ppatDeed.findUnique({ where: { id } });
   if (!before) redirect("/ppat");
   // Nomor & tahun tetap; tanggal boleh dikoreksi dalam tahun yang sama.
   if (data.deedDate.getUTCFullYear() !== before.year) return { error: "Tanggal harus pada tahun yang sama dengan nomor akta." };
-  await prisma.ppatDeed.update({ where: { id }, data });
+  const after = await prisma.ppatDeed.update({ where: { id }, data });
+  await syncPpatDutyTask(after);
   await writeAuditLog({ userId: user.id, action: "ppat_deed_updated", entityType: "PpatDeed", entityId: id, previousValue: before, newValue: data });
   revalidatePath("/ppat");
   revalidatePath(`/ppat/${id}`);
@@ -94,6 +102,9 @@ export async function submitPpatToBpn(id: string, formData: FormData) {
   const user = await requireUser();
   await assertPermission(user.id, PERMISSIONS.EDIT_REPERTORIUM);
   const d = fromDateInput(String(formData.get("date") ?? "")) ?? getJakartaToday();
+  const before = await prisma.ppatDeed.findUnique({ where: { id }, select: { deedDate: true } });
+  if (!before) redirect("/ppat");
+  if (d < before.deedDate || d > getJakartaToday()) redirect(`/ppat/${id}?err=tanggal&d=${encodeURIComponent(formatDate(before.deedDate))}`);
   const deed = await markSubmittedToBpn(id, d, user.id);
   revalidatePath("/ppat");
   revalidatePath("/compliance");

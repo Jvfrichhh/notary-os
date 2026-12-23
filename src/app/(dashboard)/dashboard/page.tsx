@@ -11,30 +11,24 @@ import { classifyDeadline, formatDate, formatStatusLabel, getJakartaToday } from
 import { requireUser } from "@/lib/session";
 import { getUserPermissions, PERMISSIONS } from "@/lib/permissions";
 import { AlertTriangle, Plus, ShieldAlert } from "lucide-react";
-import { gatherMonth, monthLabel, previousYm, REPORT_DUE_DAY, reportSentInfo } from "@/lib/compliance/monthly";
+import { gatherMonth, monthLabel, previousYm, unsentReports } from "@/lib/compliance/monthly";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 
 /** Pengingat Notaris: laporan bulanan bulan lalu yang belum terkirim & tugas bertenggat terlambat. */
 async function getComplianceAlerts() {
   const today = getJakartaToday();
   const ym = previousYm(today);
-  const [mpd, wasiatSent, ppatSent, data, lateTasks] = await Promise.all([
-    reportSentInfo("mpd", ym),
-    reportSentInfo("wasiat", ym),
-    reportSentInfo("ppat", ym),
+  const [unsent, data, lateTasks] = await Promise.all([
+    unsentReports(today),
     gatherMonth(ym),
     prisma.jobTask.count({ where: { status: { not: "DONE" }, dueDate: { lt: today }, job: { recordStatus: "ACTIVE", status: { not: "CANCELLED" } } } })
   ]);
   const alerts: string[] = [];
-  if (!mpd) alerts.push(`Laporan bulanan MPD ${monthLabel(ym)} belum terkirim (tenggat tanggal ${REPORT_DUE_DAY.mpd}).`);
-  // Laporan wasiat tetap wajib walau NIHIL (tidak ada akta wasiat bulan itu).
-  if (!wasiatSent)
-    alerts.push(
-      data.wasiat.length > 0
-        ? `Laporan ${data.wasiat.length} akta wasiat ${monthLabel(ym)} ke Daftar Pusat Wasiat belum terkirim (tenggat tanggal ${REPORT_DUE_DAY.wasiat}).`
-        : `Laporan wasiat NIHIL ${monthLabel(ym)} ke Daftar Pusat Wasiat belum terkirim (tenggat tanggal ${REPORT_DUE_DAY.wasiat}).`
-    );
-  if (!ppatSent) alerts.push(`Laporan bulanan PPAT ${monthLabel(ym)} belum terkirim (tenggat tanggal ${REPORT_DUE_DAY.ppat}).`);
+  for (const r of unsent) {
+    const isi = r.kind === "wasiat" && r.ym === ym ? (data.wasiat.length ? ` (${data.wasiat.length} akta wasiat)` : " NIHIL") : "";
+    const nama = { mpd: "Laporan bulanan MPD", wasiat: "Laporan wasiat ke Daftar Pusat Wasiat", ppat: "Laporan bulanan PPAT" }[r.kind];
+    alerts.push(`${nama}${isi} ${monthLabel(r.ym)} belum terkirim (tenggat ${formatDate(r.due)}).`);
+  }
   if (lateTasks > 0) alerts.push(`${lateTasks} tugas bertenggat (termasuk kewajiban hukum setelah akta) sudah lewat tenggat.`);
   return alerts;
 }

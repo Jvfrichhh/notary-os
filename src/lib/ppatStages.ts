@@ -102,7 +102,7 @@ export async function stalledStages(now = new Date()) {
   const jobs = await prisma.job.findMany({
     where: {
       recordStatus: "ACTIVE",
-      status: { not: "CANCELLED" },
+      status: { notIn: ["COMPLETED", "CANCELLED"] },
       serviceType: { category: "PPAT" },
       // Pekerjaan lama (sebelum fitur tahapan) tidak diingatkan kecuali tahapannya sudah mulai dicatat.
       OR: [{ createdAt: { gte: STAGES_SINCE } }, { ppatStages: { some: {} } }]
@@ -115,7 +115,7 @@ export async function stalledStages(now = new Date()) {
       picId: true,
       serviceType: { select: { name: true } },
       ppatStages: { select: { step: true, doneAt: true } },
-      ppatDeeds: { select: { deedType: true }, take: 1 }
+      ppatDeeds: { where: { recordStatus: "ACTIVE" }, select: { deedType: true }, take: 1 }
     }
   });
   const out: { jobId: string; jobNumber: string; picId: string | null; label: string; days: number }[] = [];

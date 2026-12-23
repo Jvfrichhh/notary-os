@@ -53,32 +53,33 @@ export function reportDueDate(kind: ReportKind, ym: string): Date {
   return new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), REPORT_DUE_DAY[kind]));
 }
 
+/** Catatan yang diarsipkan tetap bagian dari buku resmi, jadi tetap dilaporkan (hanya Tempat Sampah yang tidak). */
 export async function gatherMonth(ym: string) {
   const { start, end } = monthRange(ym);
   const range = { gte: start, lt: end };
   const [akta, legalisasi, waarmerking, wasiat, ppat, protes, legalisir] = await Promise.all([
     prisma.repertorium.findMany({
-      where: { deedDate: range, recordStatus: "ACTIVE" },
+      where: { deedDate: range, recordStatus: { not: "TRASHED" } },
       orderBy: [{ year: "asc" }, { sequenceNumber: "asc" }],
-      select: { sequenceNumber: true, deedDate: true, deedType: true, appearerName: true, deed: { select: { deedNumber: true } } }
+      select: { sequenceNumber: true, deedDate: true, deedType: true, appearerName: true, deed: { select: { deedNumber: true, deedDraft: { select: { templateKey: true, data: true } } } } }
     }),
     prisma.legalisasi.findMany({
-      where: { date: range, recordStatus: "ACTIVE" },
+      where: { date: range, recordStatus: { not: "TRASHED" } },
       orderBy: { date: "asc" },
       select: { number: true, date: true, serviceType: true, client: { select: { fullName: true } } }
     }),
     prisma.waarmerking.findMany({
-      where: { date: range, recordStatus: "ACTIVE" },
+      where: { date: range, recordStatus: { not: "TRASHED" } },
       orderBy: { date: "asc" },
       select: { number: true, date: true, serviceType: true, client: { select: { fullName: true } } }
     }),
     prisma.wasiat.findMany({
-      where: { date: range, recordStatus: "ACTIVE" },
+      where: { date: range, recordStatus: { not: "TRASHED" } },
       orderBy: { date: "asc" },
-      select: { id: true, deedNumber: true, date: true, wasiatType: true, status: true, client: { select: { fullName: true } } }
+      select: { id: true, deedNumber: true, date: true, wasiatType: true, status: true, client: { select: { fullName: true, nik: true, birthPlace: true, birthDate: true, address: true, city: true } } }
     }),
     prisma.ppatDeed.findMany({
-      where: { deedDate: range, recordStatus: "ACTIVE" },
+      where: { deedDate: range, recordStatus: { not: "TRASHED" } },
       orderBy: [{ year: "asc" }, { sequence: "asc" }],
       select: {
         deedNumber: true,
@@ -100,17 +101,26 @@ export async function gatherMonth(ym: string) {
       }
     }),
     prisma.protes.findMany({
-      where: { date: range, recordStatus: "ACTIVE" },
+      where: { date: range, recordStatus: { not: "TRASHED" } },
       orderBy: { date: "asc" },
       select: { number: true, date: true, instrumentType: true, requesterName: true, againstName: true, reason: true }
     }),
     prisma.copyCertification.findMany({
-      where: { date: range, recordStatus: "ACTIVE" },
+      where: { date: range, recordStatus: { not: "TRASHED" } },
       orderBy: { date: "asc" },
       select: { number: true, date: true, documentTitle: true, requesterName: true, copies: true }
     })
   ]);
-  return { akta, legalisasi, waarmerking, wasiat, ppat, protes, legalisir };
+  // Nomor repertorium untuk setiap akta wasiat (diminta saat lapor ke Daftar Pusat Wasiat).
+  const nomorUrut = new Map(akta.map((a) => [a.deed.deedNumber, a.sequenceNumber]));
+  // PPJB yang dibuat Notaris ikut dilaporkan ke Bapenda (Perda Kota Bogor 11/2023 Pasal 16).
+  const ppjb = akta
+    .filter((a) => /pengikatan (untuk )?jual[ -]?beli|\bPPJB\b/i.test(a.deedType) || /ppjb/i.test(a.deed.deedDraft?.templateKey ?? ""))
+    .map((a) => {
+      const harga = Number(String((a.deed.deedDraft?.data as Record<string, unknown> | null)?.harga ?? "").replace(/\D/g, "")) || null;
+      return { deedNumber: a.deed.deedNumber, deedDate: a.deedDate, deedType: a.deedType, parties: a.appearerName, value: harga };
+    });
+  return { akta, legalisasi, waarmerking, wasiat, ppat, protes, legalisir, ppjb, nomorUrut };
 }
 
 export type MonthData = Awaited<ReturnType<typeof gatherMonth>>;
@@ -166,7 +176,7 @@ export function buildMpdReport(ym: string, d: MonthData): Buffer {
     { t: "p", text: `LAMPIRAN I — DAFTAR AKTA (REPERTORIUM) BULAN ${bulan.toUpperCase()}`, bold: true, align: "center" },
     {
       t: "table",
-      header: ["No. Urut", "No. Akta", "Tanggal", "Sifat Akta", "Nama Penghadap / Pihak"],
+      header: ["No. Urut", "No. Bulanan (No. Akta)", "Tanggal", "Sifat Akta", "Nama Penghadap / yang Diwakili"],
       widths: [1, 1.3, 1.4, 3, 4],
       rows: nihil(
         d.akta.map((r) => [String(r.sequenceNumber), r.deed.deedNumber.split("/")[0], formatDate(r.deedDate), r.deedType, r.appearerName]),
@@ -244,11 +254,19 @@ export function buildWasiatReport(ym: string, d: MonthData): Buffer {
     },
     {
       t: "table",
-      header: ["No.", "No. Akta", "Tanggal", "Jenis Wasiat", "Nama Pewasiat"],
-      widths: [0.6, 1.8, 1.4, 3, 3.5],
+      header: ["No.", "No. Akta / Repertorium", "Tanggal", "Jenis Wasiat", "Nama Pewasiat & NIK", "Tempat, Tanggal Lahir", "Alamat"],
+      widths: [0.5, 1.5, 1.2, 1.5, 2.2, 1.8, 2.3],
       rows: nihil(
-        d.wasiat.map((r, i) => [String(i + 1), r.deedNumber ?? "-", formatDate(r.date), r.wasiatType ?? "-", r.client.fullName]),
-        5
+        d.wasiat.map((r, i) => [
+          String(i + 1),
+          `${r.deedNumber ?? "-"}${r.deedNumber && d.nomorUrut.has(r.deedNumber) ? `\nRep. ${d.nomorUrut.get(r.deedNumber)}` : ""}`,
+          formatDate(r.date),
+          r.wasiatType ?? "-",
+          `${r.client.fullName}${r.client.nik ? `\nNIK ${r.client.nik}` : ""}`,
+          [r.client.birthPlace, r.client.birthDate ? formatDate(r.client.birthDate) : null].filter(Boolean).join(", ") || "-",
+          [r.client.address, r.client.city].filter(Boolean).join(", ") || "-"
+        ]),
+        7
       )
     },
     { t: "p", text: "Catatan: laporan disampaikan juga melalui layanan AHU Online sesuai ketentuan yang berlaku.", size: 9, spaceAfter: 360 },
@@ -275,10 +293,10 @@ export function buildPpatReport(ym: string, d: MonthData): Buffer {
     { t: "p", text: "Tembusan:", spaceAfter: 0 },
     { t: "p", text: "1. Kepala Kantor Wilayah Badan Pertanahan Nasional Provinsi;", spaceAfter: 0 },
     { t: "p", text: "2. Kepala Kantor Pelayanan Pajak Pratama setempat;", spaceAfter: 0 },
-    { t: "p", text: "3. Kepala Badan Pendapatan Daerah (BPHTB) setempat.", spaceAfter: 360 },
+    { t: "p", text: "3. Wali Kota Bogor u.p. Kepala Badan Pendapatan Daerah (beserta daftar PPJB pada Lampiran II).", spaceAfter: 360 },
     ...signature("Pejabat Pembuat Akta Tanah"),
     { t: "pageBreak" },
-    { t: "p", text: `LAMPIRAN — DAFTAR AKTA PPAT BULAN ${bulan.toUpperCase()}`, bold: true, align: "center" },
+    { t: "p", text: `LAMPIRAN I — DAFTAR AKTA PPAT BULAN ${bulan.toUpperCase()}`, bold: true, align: "center" },
     {
       t: "table",
       header: ["No. & Tgl Akta", "Perbuatan Hukum", "Pihak yang Mengalihkan / Memberikan", "Pihak yang Menerima", "Hak, Letak & Luas", "Nilai Transaksi / NJOP", "SSP PPh / SSPD BPHTB"],
@@ -297,7 +315,41 @@ export function buildPpatReport(ym: string, d: MonthData): Buffer {
           ])
         : [["-", "NIHIL", "", "", "", "", ""]]
     },
+    { t: "p", text: `LAMPIRAN II — DAFTAR PERJANJIAN PENGIKATAN JUAL BELI (PPJB) BULAN ${bulan.toUpperCase()}`, bold: true, align: "center" },
+    {
+      t: "table",
+      header: ["No.", "No. & Tgl Akta", "Judul Akta", "Para Pihak", "Harga"],
+      widths: [0.5, 1.5, 3, 4, 1.8],
+      rows: nihil(
+        d.ppjb.map((r, i) => [String(i + 1), `${r.deedNumber}\n${formatDate(r.deedDate)}`, r.deedType, r.parties, r.value ? `Rp ${r.value.toLocaleString("id-ID")}` : "-"]),
+        5
+      )
+    },
     ...signature("Pejabat Pembuat Akta Tanah")
   ];
   return buildSimpleDocx(blocks, { title: `Laporan Bulanan PPAT ${bulan}`, landscape: true });
+}
+
+/** Semua laporan yang sudah ditandai terkirim, sebagai "jenis:YYYY-MM" (satu query). */
+export async function sentReportKeys(): Promise<Set<string>> {
+  const rows = await prisma.auditLog.findMany({ where: { action: "monthly_report_sent", entityType: "MonthlyReport" }, select: { entityId: true } });
+  return new Set(rows.map((r) => r.entityId).filter((x): x is string => !!x));
+}
+
+/**
+ * Laporan yang belum ditandai terkirim, 1-3 bulan ke belakang. Bulan yang lebih lama hanya
+ * diingatkan bila jenis laporan itu pernah ditandai (kantor memang sudah memakai pencatatan ini).
+ */
+export async function unsentReports(today = getJakartaToday()): Promise<{ kind: ReportKind; ym: string; due: Date }[]> {
+  const sent = await sentReportKeys();
+  const out: { kind: ReportKind; ym: string; due: Date }[] = [];
+  for (const kind of REPORT_KINDS) {
+    const pernah = [...sent].some((k) => k.startsWith(`${kind}:`));
+    for (let i = 1; i <= (pernah ? 3 : 1); i++) {
+      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
+      const ym = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      if (!sent.has(`${kind}:${ym}`)) out.push({ kind, ym, due: reportDueDate(kind, ym) });
+    }
+  }
+  return out;
 }

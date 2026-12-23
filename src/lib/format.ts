@@ -131,7 +131,17 @@ export function toDateInput(date: Date | null): string {
 export function fromDateInput(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const d = new Date(`${value}T00:00:00.000Z`);
-  return Number.isNaN(d.getTime()) ? null : d;
+  // "2026-02-31" bergeser diam-diam ke 3 Maret bila tidak ditolak.
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value ? null : d;
+}
+
+/** Pesan kesalahan untuk tanggal catatan resmi (akta, legalisasi, dst.); null bila wajar. */
+export function officialDateError(value: string, what = "Tanggal akta"): string | null {
+  const d = fromDateInput(value);
+  if (!d) return `${what} wajib diisi dengan tanggal yang benar.`;
+  if (d.getTime() > getJakartaToday().getTime()) return `${what} belum terjadi (${formatDate(d)}). Periksa tanggal dan tahunnya.`;
+  if (d.getUTCFullYear() < 1945) return `${what} terlalu lama. Periksa tahunnya.`;
+  return null;
 }
 
 export function formatDateTime(date: Date | string | null): string {

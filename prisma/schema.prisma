@@ -184,6 +184,15 @@ model Client {
   occupation   String?
   /// Status perkawinan (Belum Kawin / Kawin / Cerai Hidup / Cerai Mati) -- menentukan perlu tidaknya persetujuan pasangan.
   maritalStatus String?
+  /// Identitas PMPJ (Permenkum 10/2026 Pasal 7).
+  birthPlace     String?
+  birthDate      DateTime?
+  nationality    String?
+  /// Alamat tempat tinggal terkini bila berbeda dari KTP.
+  currentAddress String?
+  /// Korporasi: bidang usaha & nomor izin usaha / NIB.
+  businessField   String?
+  businessLicense String?
   /// Badan usaha: pengurus/kuasa yang bertindak mewakili (nama & jabatan).
   representative String?
   // --- Prinsip Mengenali Pengguna Jasa (PMPJ) ---
@@ -385,6 +394,8 @@ model Job {
   ppatStages PpatStage[]
   deedDrafts   DeedDraft[]
 
+  pmpj PmpjCheck?
+
   @@index([companyId])
   @@index([status])
   @@index([deadline])
@@ -567,6 +578,9 @@ model Deed {
   deedDraft    DeedDraft?
   corrections  DeedCorrection[]
 
+  /// Daftar periksa penandatanganan yang dicentang Notaris saat mengesahkan.
+  signingChecks Json?
+
   @@map("deeds")
   @@index([clientId])
   @@index([jobId])
@@ -632,6 +646,8 @@ model Salinan {
   /// Kepada siapa salinan ini diberikan & kapan (salinan pertama, kedua, dst).
   recipient   String?
   issuedAt    DateTime?
+  /// Dasar pemberian: pihak dalam akta, ahli waris, penerima hak, penetapan (UUJN Pasal 54).
+  basis       String?
 
   @@map("salinan")
   @@index([deedId])
@@ -650,6 +666,9 @@ model Grosse {
   status       ServiceRecordStatus @default(PROCESS)
   recordStatus RecordStatus        @default(ACTIVE)
   createdAt    DateTime            @default(now())
+  recipient    String?
+  issuedAt     DateTime?
+  basis        String?
 
   @@map("grosse")
   @@index([deedId])
@@ -668,6 +687,9 @@ model Kutipan {
   status       ServiceRecordStatus @default(PROCESS)
   recordStatus RecordStatus        @default(ACTIVE)
   createdAt    DateTime            @default(now())
+  recipient    String?
+  issuedAt     DateTime?
+  basis        String?
 
   @@map("kutipan")
   @@index([deedId])
@@ -1083,6 +1105,9 @@ model PpatDeed {
   submittedToBpnAt DateTime?
   /// SKMHT: tanah sudah terdaftar (berlaku 1 bulan) atau belum (3 bulan). null = dianggap terdaftar.
   landRegistered   Boolean?
+  /// SKMHT: 1_BULAN / 3_BULAN / POKOK (sampai perjanjian pokok berakhir). null = ikut landRegistered.
+  skmhtTerm        String?
+  signingChecks    Json?
   notes            String?
   recordStatus     RecordStatus @default(ACTIVE)
   createdById      String?
@@ -1189,6 +1214,10 @@ model Company {
   /// [{ jabatan, nama }]
   pengurus      Json     @default("[]")
   notes         String?
+  /// Tahun buku terakhir yang laporan tahunannya sudah disampaikan lewat SABH.
+  annualReportYear Int?
+  /// Terakhir kali data pemilik manfaat dilaporkan/diperbarui di AHU (wajib tiap tahun).
+  beneficialOwnerReportedAt DateTime?
   clientId      String?
   recordStatus  RecordStatus @default(ACTIVE)
   createdById   String?
@@ -1237,4 +1266,46 @@ model LegacyImport {
 
   @@index([createdAt])
   @@map("legacy_imports")
+}
+
+/// Pemeriksaan PMPJ untuk satu pekerjaan/transaksi (Permenkum 10/2026; PPAT: Permen ATR 21/2022).
+model PmpjCheck {
+  id                 String    @id @default(cuid())
+  jobId              String    @unique
+  job                Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  clientId           String
+  sourceOfFunds      String?
+  /// Sumber kekayaan (uji tuntas mendalam untuk risiko tinggi / PEP).
+  sourceOfWealth     String?
+  transactionPurpose String?
+  transactionValue   Decimal?  @db.Decimal(18, 2)
+  /// SENDIRI / PIHAK_LAIN / KORPORASI
+  actingFor          String    @default("SENDIRI")
+  beneficialOwner    String?
+  beneficialOwnerId  String?
+  isPep              Boolean   @default(false)
+  /// Nilai 1-3 untuk empat faktor Pasal 4: profil, bisnis, negara, produk/jasa.
+  riskProfile        Int?
+  riskBusiness       Int?
+  riskCountry        Int?
+  riskProduct        Int?
+  riskLevel          String?
+  /// Tanggal & tempat bertemu langsung dengan pengguna jasa (Pasal 10).
+  metAt              DateTime?
+  metPlace           String?
+  /// Pengecekan daftar terduga teroris / proliferasi (Pasal 24).
+  screenedAt         DateTime?
+  screeningClear     Boolean?
+  /// Analisis kewajaran transaksi (Pasal 23 ayat 3).
+  analysis           String?
+  completedAt        DateTime?
+  completedById      String?
+  /// Persetujuan Notaris untuk melanjutkan (risiko tinggi / PEP).
+  approvedAt         DateTime?
+  approvedById       String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([clientId])
+  @@map("pmpj_checks")
 }

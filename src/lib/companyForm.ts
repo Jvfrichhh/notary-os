@@ -20,6 +20,8 @@ export function companyToForm(c: Company | null, defaults: Partial<CompanyFormVa
     pemegangSaham: holdersOf(c?.pemegangSaham).map((h) => ({ nama: h.nama, jumlah: String(h.jumlah) })),
     pengurus: officersOf(c?.pengurus),
     notes: c?.notes ?? "",
+    annualReportYear: c?.annualReportYear ? String(c.annualReportYear) : "",
+    beneficialOwnerReportedAt: c?.beneficialOwnerReportedAt ? c.beneficialOwnerReportedAt.toISOString().slice(0, 10) : "",
     clientId: c?.clientId ?? defaults.clientId ?? ""
   };
 }

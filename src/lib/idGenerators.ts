@@ -36,8 +36,8 @@ export async function generateJobNumber(): Promise<string> {
  * sama persis dengan generateJobNumber di atas -- tabel counter terpisah
  * (repertorium_counters) karena penomorannya independen dari Job.
  */
-export async function generateRepertoriumSequence(year: number): Promise<number> {
-  const result = await prisma.$queryRaw<{ value: number }[]>`
+export async function generateRepertoriumSequence(year: number, db: Pick<typeof prisma, "$queryRaw"> = prisma): Promise<number> {
+  const result = await db.$queryRaw<{ value: number }[]>`
     INSERT INTO repertorium_counters (year, value)
     VALUES (${year}, 1)
     ON CONFLICT (year) DO UPDATE SET value = repertorium_counters.value + 1

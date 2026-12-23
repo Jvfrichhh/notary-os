@@ -68,7 +68,7 @@ export const pendirianFirma: DeedTemplate = {
     const total = semua.reduce((a, s) => a + (Number(str(s.bagianLaba)) || 0), 0);
     if (total > 0 && Math.abs(total - 100) > 0.001) n.push(`Jumlah bagian laba ${total}% — harus tepat 100%.`);
     if (semua.length < 2) n.push("Firma didirikan oleh paling sedikit dua orang sekutu.");
-    n.push("Pendaftaran Firma diajukan melalui AHU Online (SABU) paling lambat 60 hari sejak akta ditandatangani (Permenkumham 17/2018).");
+    n.push("Pendaftaran Firma diajukan melalui AHU Online (SABU) paling lambat 60 hari sejak akta ditandatangani (Permenkum 24/2026 Pasal 104).");
     n.push("Template ini rumusan umum (belum dari contoh akta kantor); sesuaikan ketentuan pengurusan dan pembagian laba.");
     return n;
   },

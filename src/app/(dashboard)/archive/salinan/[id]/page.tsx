@@ -11,6 +11,7 @@ import { unwrapProps, type Async } from "@/lib/pageProps";
 import { Popup } from "@/components/popup/Popup";
 import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { getT } from "@/lib/i18n/server";
+import { IssueCard } from "@/components/archive/IssueCard";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,8 @@ export default async function SalinanDetailPage(props: Async<{ params: { id: str
           </Link>
         )}
       </div>
+
+      <IssueCard kind="salinan" id={salinan.id} recipient={salinan.recipient} issuedAt={salinan.issuedAt} basis={salinan.basis} canEdit={canEdit} />
 
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

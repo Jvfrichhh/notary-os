@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { createNotification } from "@/lib/notifications";
 import { formatDate, getJakartaToday } from "@/lib/format";
-import { gatherMonth, monthLabel, previousYm, REPORT_DUE_DAY, REPORT_KINDS, REPORT_LABEL, reportSentInfo } from "@/lib/compliance/monthly";
+import { gatherMonth, monthLabel, previousYm, REPORT_DUE_DAY, REPORT_LABEL, unsentReports } from "@/lib/compliance/monthly";
 import { createDatabaseBackup, lastBackupAt } from "@/lib/compliance/backup";
 import { stalledStages } from "@/lib/ppatStages";
 import { cleanupIncomingUploads } from "@/lib/upload/directUpload";
@@ -70,19 +70,17 @@ export async function runDailyChecks() {
     for (const u of Array.from(to)) if (await notifyOnce(u, msg, diff < 0 ? "overdue" : "deadline", j.id)) reminders++;
   }
 
-  // 2. Laporan bulanan bulan lalu
-  const ym = previousYm(today);
+  // 2. Laporan bulanan: bulan lalu mulai 5 hari sebelum tenggat; bulan yang lebih lama seminggu sekali.
   const day = today.getUTCDate();
-  const data = await gatherMonth(ym);
-  for (const kind of REPORT_KINDS) {
-    const due = REPORT_DUE_DAY[kind];
-    // Laporan wasiat tetap wajib dikirim walau NIHIL (tidak ada akta wasiat bulan itu).
-    const nihil = kind === "wasiat" && data.wasiat.length === 0;
-    // Pengingat mulai 5 hari sebelum tenggat, berlanjut setelah tenggat terlewat.
-    if (day < Math.max(1, due - 5)) continue;
-    if (await reportSentInfo(kind, ym)) continue;
-    const msg = `${REPORT_LABEL[kind]}${nihil ? " (NIHIL)" : ""} bulan ${monthLabel(ym)} belum ditandai terkirim (tenggat tanggal ${due}). Buka menu Laporan Bulanan.`;
-    for (const u of notaryIds) if (await notifyOnce(u, msg, day > due ? "overdue" : "deadline")) reminders++;
+  const lastYm = previousYm(today);
+  const lastMonth = await gatherMonth(lastYm);
+  for (const r of await unsentReports(today)) {
+    const due = REPORT_DUE_DAY[r.kind];
+    if (r.ym === lastYm ? day < Math.max(1, due - 5) : today.getUTCDay() !== 1) continue;
+    // Laporan tetap wajib dikirim walau NIHIL.
+    const nihil = r.ym === lastYm && r.kind === "wasiat" && lastMonth.wasiat.length === 0;
+    const msg = `${REPORT_LABEL[r.kind]}${nihil ? " (NIHIL)" : ""} bulan ${monthLabel(r.ym)} belum ditandai terkirim (tenggat ${formatDate(r.due)}). Buka menu Laporan Bulanan.`;
+    for (const u of notaryIds) if (await notifyOnce(u, msg, today > r.due ? "overdue" : "deadline")) reminders++;
   }
 
   // 2b. Langkah proses PPAT yang macet

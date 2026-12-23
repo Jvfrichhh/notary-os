@@ -36,25 +36,35 @@ export async function loadHolidays(from?: Date): Promise<Set<string>> {
   return new Set(rows.map((r) => r.date.toISOString().slice(0, 10)));
 }
 
-const addMonths = (d: Date, n: number) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, d.getUTCDate()));
+/** Tambah n bulan; 31 Januari + 1 bulan = 28/29 Februari (bukan meluber ke Maret). */
+export function addMonths(d: Date, n: number): Date {
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, Math.min(d.getUTCDate(), last)));
+}
 
 export const isSkmht = (type: string) => type.startsWith("Surat Kuasa Membebankan");
 export const isApht = (type: string) => type.startsWith("Pemberian Hak Tanggungan");
 
+/** Masa berlaku SKMHT: UUHT Pasal 15 dan pengecualian Permen ATR 22/2017 Pasal 2-3. */
+export const SKMHT_TERMS = [
+  { key: "1_BULAN", label: "1 bulan: tanah sudah bersertipikat", months: 1, basis: "UUHT Pasal 15: 1 bulan (tanah sudah terdaftar)" },
+  { key: "3_BULAN", label: "3 bulan: tanah belum bersertipikat, atau kredit UMK yang sertipikatnya masih diurus", months: 3, basis: "UUHT Pasal 15 / Permen ATR 22/2017 Pasal 3: 3 bulan" },
+  { key: "POKOK", label: "Sampai kredit berakhir: usaha mikro/kecil, rumah sederhana, kredit produktif s.d. Rp200 juta", months: null, basis: "Permen ATR 22/2017 Pasal 2: berlaku sampai perjanjian pokok berakhir" }
+] as const;
+
+export interface PpatDutyInfo {
+  title: string;
+  /** null = tidak ada batas hari (SKMHT kredit tertentu). */
+  due: Date | null;
+  basis: string;
+}
+
 /** Tenggat & judul kewajiban setelah akta PPAT. */
-export function ppatDuty(
-  deedType: string,
-  deedDate: Date,
-  opts: { holidays?: Set<string>; landRegistered?: boolean | null } = {}
-): { title: string; due: Date; basis: string } {
+export function ppatDuty(deedType: string, deedDate: Date, opts: { holidays?: Set<string>; landRegistered?: boolean | null; skmhtTerm?: string | null } = {}): PpatDutyInfo {
   if (isSkmht(deedType)) {
-    // Tanah belum terdaftar: SKMHT berlaku 3 bulan; selain itu (atau belum diisi) 1 bulan.
-    const belum = opts.landRegistered === false;
-    return {
-      title: "Tindak lanjuti SKMHT dengan APHT",
-      due: addMonths(deedDate, belum ? 3 : 1),
-      basis: belum ? "UUHT Pasal 15: 3 bulan (tanah belum terdaftar)" : "UUHT Pasal 15: 1 bulan (tanah sudah terdaftar)"
-    };
+    const key = opts.skmhtTerm ?? (opts.landRegistered === false ? "3_BULAN" : "1_BULAN");
+    const term = SKMHT_TERMS.find((t) => t.key === key) ?? SKMHT_TERMS[0];
+    return { title: "Tindak lanjuti SKMHT dengan APHT", due: term.months ? addMonths(deedDate, term.months) : null, basis: term.basis };
   }
   if (isApht(deedType)) {
     return { title: "Daftarkan Hak Tanggungan (HT-el) ke Kantor Pertanahan", due: addWorkingDays(deedDate, 7, opts.holidays), basis: "UUHT Pasal 13: 7 hari kerja" };
@@ -83,6 +93,9 @@ export interface PpatInput {
   notes: string | null;
   /** SKMHT: tanah sudah terdaftar? (menentukan masa berlaku 1 atau 3 bulan). */
   landRegistered?: boolean | null;
+  /** SKMHT: 1_BULAN / 3_BULAN / POKOK (sampai perjanjian pokok berakhir). */
+  skmhtTerm?: string | null;
+  signingChecks?: Prisma.InputJsonValue;
 }
 
 /** Nomor urut berikutnya pada tahun akta. */
@@ -117,7 +130,7 @@ export async function registerPpatDeed(input: PpatInput, userId: string, sequenc
 
   if (deed.jobId) {
     const job = await prisma.job.findUnique({ where: { id: deed.jobId }, select: { picId: true, jobNumber: true } });
-    const duty = ppatDuty(deed.deedType, deed.deedDate, { holidays: await loadHolidays(deed.deedDate), landRegistered: deed.landRegistered });
+    const duty = ppatDuty(deed.deedType, deed.deedDate, { holidays: await loadHolidays(deed.deedDate), landRegistered: deed.landRegistered, skmhtTerm: deed.skmhtTerm });
     const assignee = job?.picId ?? userId;
     await prisma.jobTask.create({
       data: {
@@ -131,7 +144,7 @@ export async function registerPpatDeed(input: PpatInput, userId: string, sequenc
     await createNotification({
       userId: assignee,
       type: "deadline",
-      message: `${duty.title} untuk akta PPAT ${deed.deedNumber} paling lambat ${formatDate(duty.due)}.`,
+      message: `${duty.title} untuk akta PPAT ${deed.deedNumber}${duty.due ? ` paling lambat ${formatDate(duty.due)}` : " sebelum kreditnya berakhir"}.`,
       relatedEntityType: "Job",
       relatedEntityId: deed.jobId
     });
@@ -147,6 +160,16 @@ export async function registerPpatDeed(input: PpatInput, userId: string, sequenc
   return deed;
 }
 
+/** Tanggal / jenis akta dikoreksi: judul & tenggat tugas kewajiban yang masih terbuka ikut dihitung ulang. */
+export async function syncPpatDutyTask(deed: { jobId: string | null; deedNumber: string; deedType: string; deedDate: Date; landRegistered: boolean | null; skmhtTerm: string | null }) {
+  if (!deed.jobId) return;
+  const duty = ppatDuty(deed.deedType, deed.deedDate, { holidays: await loadHolidays(deed.deedDate), landRegistered: deed.landRegistered, skmhtTerm: deed.skmhtTerm });
+  await prisma.jobTask.updateMany({
+    where: { jobId: deed.jobId, status: { not: "DONE" }, title: { endsWith: `akta PPAT ${deed.deedNumber}` } },
+    data: { title: `${duty.title} — akta PPAT ${deed.deedNumber}`, description: `Kewajiban setelah akta PPAT. Dasar: ${duty.basis}.`, dueDate: duty.due }
+  });
+}
+
 /** Tandai akta sudah disampaikan ke Kantor Pertanahan; tugas terkait ikut selesai. */
 export async function markSubmittedToBpn(id: string, date: Date, userId: string) {
   const deed = await prisma.ppatDeed.update({ where: { id }, data: { submittedToBpnAt: date } });
@@ -159,4 +182,11 @@ export async function markSubmittedToBpn(id: string, date: Date, userId: string)
   }
   await writeAuditLog({ userId, action: "ppat_submitted_bpn", entityType: "PpatDeed", entityId: id, newValue: { date } });
   return deed;
+}
+
+/** Batas uang jasa PPAT, sudah termasuk saksi (Permen ATR 33/2021 Pasal 1). */
+export function ppatFeeCap(value: number): { percent: number; max: number } | null {
+  if (!(value > 0)) return null;
+  const percent = value <= 500_000_000 ? 1 : value <= 1_000_000_000 ? 0.75 : value <= 2_500_000_000 ? 0.5 : 0.25;
+  return { percent, max: Math.floor((value * percent) / 100) };
 }

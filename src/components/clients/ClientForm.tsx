@@ -192,41 +192,17 @@ export function ClientForm({ action, client, cancelHref, newJob }: ClientFormPro
       </div>
 
       <fieldset className="space-y-4 rounded-md border border-border p-4">
-        <legend className="px-1 text-sm font-bold text-foreground">{tp("Pengenalan Pengguna Jasa (PMPJ)")}</legend>
+        <legend className="px-1 text-sm font-bold text-foreground">{tp("Identitas lengkap (wajib untuk PMPJ)")}</legend>
         <p className="text-xs text-muted-foreground">
-          {tp("Diisi untuk transaksi yang wajib PMPJ (jual beli properti, pengelolaan uang/efek, pendirian dan jual beli badan usaha). Boleh dilengkapi belakangan dari halaman klien.")}
+          {tp("Diambil dari KTP atau dokumen badan usaha, dan otomatis dipakai di draft akta. Sumber dana, risiko, dan pemeriksaan lain diisi per pekerjaan.")}
         </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="sourceOfFunds" className="mb-1 block text-sm font-medium text-foreground">
-              {tp("Sumber dana")}
-            </label>
-            <input id="sourceOfFunds" name="sourceOfFunds" list="sumber-dana" defaultValue={client?.sourceOfFunds ?? ""} autoComplete="off" maxLength={120} className={selectClass} />
-            <datalist id="sumber-dana">
-              {["Penghasilan / Gaji", "Hasil Usaha", "Tabungan", "Warisan", "Hibah", "Pinjaman / Kredit Bank", "Penjualan Aset"].map((o) => (
-                <option key={o} value={o} />
-              ))}
-            </datalist>
-          </div>
-          <Field label={tp("Tujuan transaksi")} name="transactionPurpose" defaultValue={client?.transactionPurpose} />
-          <div className="sm:col-span-2">
-            <Field label={tp("Pemilik manfaat (bila bertindak untuk pihak lain / korporasi)")} name="beneficialOwner" defaultValue={client?.beneficialOwner} />
-          </div>
-          <div>
-            <label htmlFor="riskLevel" className="mb-1 block text-sm font-medium text-foreground">
-              {tp("Profil risiko")}
-            </label>
-            <select id="riskLevel" name="riskLevel" defaultValue={client?.riskLevel ?? ""} className={selectClass}>
-              <option value="">{tp("— Belum dinilai —")}</option>
-              <option value="RENDAH">{tp("Rendah")}</option>
-              <option value="SEDANG">{tp("Sedang")}</option>
-              <option value="TINGGI">{tp("Tinggi")}</option>
-            </select>
-          </div>
-          <label className="flex items-start gap-2 self-end pb-2 text-sm text-foreground">
-            <input type="checkbox" name="isPep" defaultChecked={client?.isPep ?? false} className="mt-1" />
-            <span>{tp("Pejabat publik / orang yang populer secara politis (PEP), atau keluarga dekatnya")}</span>
-          </label>
+          <Field label={tp("Tempat lahir")} name="birthPlace" defaultValue={client?.birthPlace} />
+          <Field label={tp("Tanggal lahir")} name="birthDate" type="date" defaultValue={client?.birthDate ? new Date(client.birthDate).toISOString().slice(0, 10) : ""} errors={errors.birthDate} />
+          <Field label={tp("Kewarganegaraan")} name="nationality" defaultValue={client ? client.nationality : "Indonesia"} />
+          <Field label={tp("Alamat tempat tinggal (bila beda dari KTP)")} name="currentAddress" defaultValue={client?.currentAddress} />
+          <Field label={tp("Bidang usaha (khusus perusahaan)")} name="businessField" defaultValue={client?.businessField} />
+          <Field label={tp("NIB / nomor izin usaha (khusus perusahaan)")} name="businessLicense" defaultValue={client?.businessLicense} />
         </div>
       </fieldset>
 

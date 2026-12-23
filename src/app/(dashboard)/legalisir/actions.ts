@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { requireUser } from "@/lib/session";
+import { officialDateError } from "@/lib/format";
 
 /** Catat pengesahan fotokopi sesuai asli. Catatan tidak bisa dihapus; nomor tidak bisa diubah. */
 export async function createCopyCertification(_prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
@@ -20,6 +21,8 @@ export async function createCopyCertification(_prev: PopupFormState, formData: F
   if (!number || number.length > 60 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || requesterName.length < 2 || documentTitle.length < 2) {
     return { error: "Lengkapi nomor, tanggal, nama dokumen, dan pemohon." };
   }
+  const dateError = officialDateError(date, "Tanggal");
+  if (dateError) return { error: dateError };
   if (await prisma.copyCertification.findUnique({ where: { number }, select: { id: true } })) return { error: "Nomor ini sudah dipakai. Ganti nomornya." };
   const row = await prisma.copyCertification.create({
     data: { number, date: new Date(`${date}T00:00:00.000Z`), requesterName, documentTitle: documentTitle.slice(0, 300), copies, notes: get("notes").slice(0, 1000) || null, createdById: user.id }

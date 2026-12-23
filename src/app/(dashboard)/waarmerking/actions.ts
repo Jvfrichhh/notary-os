@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { requireUser } from "@/lib/session";
+import { officialDateError } from "@/lib/format";
 
 function toNullable(value: FormDataEntryValue | null | undefined) {
   const v = typeof value === "string" ? value.trim() : "";
@@ -15,7 +16,10 @@ function toNullable(value: FormDataEntryValue | null | undefined) {
 
 const schema = z.object({
   number: z.string().min(1, "Nomor wajib diisi"),
-  date: z.string().min(1, "Tanggal wajib diisi"),
+  date: z.string().superRefine((v, ctx) => {
+    const e = officialDateError(v, "Tanggal");
+    if (e) ctx.addIssue({ code: "custom", message: e });
+  }),
   clientId: z.string().min(1, "Klien wajib dipilih"),
   serviceType: z.string().optional(),
   status: z.enum(["DRAFT", "PROCESS", "DONE"]).default("PROCESS"),
@@ -68,7 +72,7 @@ export async function createWaarmerking(_prevState: WaarmerkingFormState, formDa
     record = await prisma.waarmerking.create({
       data: {
         number: data.number.trim(),
-        date: new Date(data.date),
+        date: new Date(`${data.date}T00:00:00.000Z`),
         clientId: data.clientId,
         serviceType: toNullable(data.serviceType ?? ""),
         status: data.status,
@@ -123,7 +127,7 @@ export async function updateWaarmerking(id: string, _prevState: WaarmerkingFormS
       data: {
         // Nomor daftar tidak berubah setelah dicatat (buku daftar tidak boleh dinomori ulang).
         number: before.number,
-        date: new Date(data.date),
+        date: new Date(`${data.date}T00:00:00.000Z`),
         serviceType: toNullable(data.serviceType ?? ""),
         status: data.status,
         picId: toNullable(data.picId ?? ""),

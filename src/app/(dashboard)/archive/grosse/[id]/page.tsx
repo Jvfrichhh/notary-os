@@ -11,6 +11,7 @@ import { unwrapProps, type Async } from "@/lib/pageProps";
 import { Popup } from "@/components/popup/Popup";
 import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { getT } from "@/lib/i18n/server";
+import { IssueCard } from "@/components/archive/IssueCard";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +65,8 @@ export default async function GrosseDetailPage(props: Async<{ params: { id: stri
           </Link>
         )}
       </div>
+
+      <IssueCard kind="grosse" id={record.id} recipient={record.recipient} issuedAt={record.issuedAt} basis={record.basis} canEdit={canEdit} />
 
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

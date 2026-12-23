@@ -134,8 +134,9 @@ export function WasiatForm({ action, clients, jobs, documents, lockedClient, ini
         </div>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">{tp("Tanggal")}</label>
-          <input type="date" name="date" defaultValue={initial?.date ?? ""} className={fieldClass} />
+          <label className="mb-1 block text-sm font-medium text-foreground">{tp("Tanggal akta wasiat")} *</label>
+          <input type="date" name="date" required defaultValue={initial?.date ?? ""} className={fieldClass} />
+          {errors.date?.length ? <p className="mt-1 text-xs text-status-overdue">{errors.date[0]}</p> : null}
         </div>
 
         <div>

@@ -50,7 +50,10 @@ export async function runDailyChecks() {
     select: { title: true, dueDate: true, assignedTo: true, job: { select: { id: true, jobNumber: true, picId: true } } }
   });
   for (const t of tasks) {
-    const late = t.dueDate! < today;
+    // H-3, H-1, hari H, tiga hari pertama terlambat, lalu seminggu sekali.
+    const diff = Math.floor((t.dueDate!.getTime() - today.getTime()) / 86400000);
+    if (!(diff === 3 || diff === 1 || diff === 0 || (diff < 0 && (diff >= -3 || (-diff - 1) % 7 === 0)))) continue;
+    const late = diff < 0;
     const msg = `${late ? "TERLAMBAT" : "Segera jatuh tempo"}: ${t.title} (${t.job.jobNumber}, tenggat ${formatDate(t.dueDate)}).`;
     const to = new Set<string>([...(t.assignedTo ? [t.assignedTo] : t.job.picId ? [t.job.picId] : []), ...notaryIds]);
     for (const u of Array.from(to)) if (await notifyOnce(u, msg, late ? "overdue" : "deadline", t.job.id)) reminders++;

@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/ui/FilterForm";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -37,9 +38,9 @@ export default async function CompaniesPage(props: Async<{ searchParams: { q?: s
           </Link>
         )}
       </div>
-      <form className="max-w-sm">
+      <FilterForm className="max-w-sm">
         <input name="q" defaultValue={q} placeholder={tp("Cari nama, NPWP, NIB...")} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" />
-      </form>
+      </FilterForm>
       <div className="surface overflow-x-auto rounded-xl border border-border">
         <table className="w-full min-w-[900px] text-sm">
           <thead>

@@ -7,7 +7,7 @@ import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { saldoTitipan, TITIPAN_KINDS } from "@/lib/titipan";
 import { parseMoney } from "@/lib/billing";
-import { fromDateInput } from "@/lib/format";
+import { fromDateInput, getJakartaToday } from "@/lib/format";
 
 
 export interface TitipanState {
@@ -25,7 +25,9 @@ export async function addTitipan(paymentId: string, _prev: TitipanState, formDat
   const date = String(formData.get("date") ?? "");
   if (!(TITIPAN_KINDS as readonly string[]).includes(kind)) return { error: "Pilih jenis titipan." };
   if (!amount) return { error: "Jumlah wajib diisi." };
-  if (!fromDateInput(date)) return { error: "Tanggal wajib diisi." };
+  const when = fromDateInput(date);
+  if (!when) return { error: "Tanggal wajib diisi." };
+  if (when > getJakartaToday()) return { error: "Tanggal belum terjadi." };
   const pay = await prisma.payment.findUnique({ where: { id: paymentId }, select: { id: true } });
   if (!pay) return { error: "Tagihan tidak ditemukan." };
   if (direction === "OUT") {
@@ -39,7 +41,7 @@ export async function addTitipan(paymentId: string, _prev: TitipanState, formDat
       direction,
       kind,
       amount,
-      date: new Date(`${date}T00:00:00.000Z`),
+      date: when,
       reference: String(formData.get("reference") ?? "").trim() || null,
       notes: String(formData.get("notes") ?? "").trim() || null,
       createdById: user.id

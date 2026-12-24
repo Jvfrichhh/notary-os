@@ -3,6 +3,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { createClientNotification } from "@/lib/clientNotifications";
 import { SERVICE_CATALOG } from "@/lib/serviceCatalog";
 import { autoSetJobStatus, notifyJobPeople } from "@/lib/jobAutomation";
+import { getJakartaToday } from "@/lib/format";
 
 /**
  * Langkah proses PPAT per pekerjaan. Satu baris PpatStage per langkah yang
@@ -69,7 +70,7 @@ export async function completeStage(
   const existing = await prisma.ppatStage.findUnique({ where: { jobId_step: { jobId, step } } });
   if (existing) return existing;
   const stage = await prisma.ppatStage.create({
-    data: { jobId, step, doneAt: opts.date ?? new Date(), reference: opts.reference ?? null, note: opts.note ?? null, doneById: opts.userId }
+    data: { jobId, step, doneAt: opts.date ?? getJakartaToday(), reference: opts.reference ?? null, note: opts.note ?? null, doneById: opts.userId }
   });
   await writeAuditLog({ userId: opts.userId, action: "ppat_stage_done", entityType: "Job", entityId: jobId, newValue: { step, reference: opts.reference } });
   if (FINAL_STAGES.includes(step)) {

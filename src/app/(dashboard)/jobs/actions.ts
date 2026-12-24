@@ -13,7 +13,7 @@ import { createNotification } from "@/lib/notifications";
 import { createClientNotification } from "@/lib/clientNotifications";
 import { portalStatusLabel } from "@/lib/portalLabels";
 import { autoSetJobStatus, notifyJobPeople, onChecklistChanged } from "@/lib/jobAutomation";
-import { formatDate, formatDateJakarta, fromDateInput } from "@/lib/format";
+import { formatDate, formatDateJakarta, fromDateInput, getJakartaToday } from "@/lib/format";
 import { SERVICE_CATALOG } from "@/lib/serviceCatalog";
 import { issueCovernote } from "@/lib/covernote";
 import { completeStage, jobStageDefs, undoStage } from "@/lib/ppatStages";
@@ -199,6 +199,29 @@ export async function changeJobStatusForm(jobId: string, formData: FormData) {
   const newStatus = formData.get("status") as JobStatus | null;
   if (!newStatus) return;
   await updateJobStatus(jobId, newStatus);
+  // Ditolak (status sudah berubah di tempat lain, draft belum disahkan, dst.): beri tahu, jangan diam saja.
+  const now = await prisma.job.findUnique({ where: { id: jobId }, select: { status: true } });
+  backToJob(jobId, now?.status === newStatus ? "ok" : "err", "status");
+}
+
+/** Notaris membuka lagi pekerjaan yang terlanjur ditandai selesai / dibatalkan. */
+export async function reopenJob(jobId: string) {
+  const user = await requireUser();
+  if (!(await isNotaryLevel(user.id))) return;
+  const job = await prisma.job.findUnique({ where: { id: jobId }, select: { status: true, jobNumber: true, clientId: true, picId: true } });
+  if (!job || (job.status !== "COMPLETED" && job.status !== "CANCELLED")) return;
+  const next: JobStatus = job.picId ? "IN_PROGRESS" : "INBOX";
+  await prisma.job.update({ where: { id: jobId }, data: { status: next, completionDate: null } });
+  await writeAuditLog({ userId: user.id, action: "job_status_changed", entityType: "Job", entityId: jobId, previousValue: { status: job.status }, newValue: { status: next, reopened: true } });
+  await createClientNotification({
+    clientId: job.clientId,
+    type: "status_changed",
+    message: `Status pekerjaan ${job.jobNumber} kini: ${portalStatusLabel(next)}.`,
+    relatedEntityType: "Job",
+    relatedEntityId: jobId
+  });
+  await notifyJobPeople(jobId, `${job.jobNumber} dibuka lagi oleh Notaris.`, { pic: true });
+  backToJob(jobId, "ok", "reopened");
 }
 
 export async function toggleTaskStatus(taskId: string, jobId: string) {
@@ -377,7 +400,7 @@ export async function updateJobDetails(jobId: string, formData: FormData) {
   const d = parsed.data;
 
   const job = await prisma.job.findUnique({ where: { id: jobId } });
-  if (!job || job.status === "COMPLETED" || job.status === "CANCELLED") return;
+  if (!job || job.status === "COMPLETED" || job.status === "CANCELLED") backToJob(jobId, "err", "state");
 
   const picId = toNullable(d.picId);
   if (picId) {
@@ -496,6 +519,9 @@ export async function setPpatStage(jobId: string, step: string, formData: FormDa
   // Hanya langkah yang berlaku untuk jenis akta PPAT pekerjaan ini.
   const defs = await jobStageDefs(jobId);
   if (!defs.some((d) => d.key === step)) return;
+  // Tanggal kosong = hari ini menurut waktu kantor (bukan UTC, yang masih kemarin sebelum jam 07.00).
+  const stageDate = fromDateInput(String(formData.get("date") ?? "")) ?? getJakartaToday();
+  if (stageDate > getJakartaToday()) backToJob(jobId, "err", "future");
   // Urutan tahap dijaga: staf hanya bisa menandai tahap berikutnya (Notaris/PPAT boleh melompati bila ada alasan).
   if (formData.get("undo") !== "1" && !(await isNotaryLevel(user.id))) {
     const done = await prisma.ppatStage.findMany({ where: { jobId }, select: { step: true } });
@@ -508,7 +534,7 @@ export async function setPpatStage(jobId: string, step: string, formData: FormDa
   } else {
     await completeStage(jobId, step, {
       userId: user.id,
-      date: fromDateInput(String(formData.get("date") ?? "")) ?? new Date(),
+      date: stageDate,
       reference: String(formData.get("reference") ?? "").trim().slice(0, 200) || null
     });
   }
@@ -528,10 +554,10 @@ export async function createAppointment(jobId: string, formData: FormData) {
   const date = String(formData.get("date") ?? "").trim();
   const time = String(formData.get("time") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim().slice(0, 300);
-  if (!APPOINTMENT_TYPES[type] || !/^\d{4}-\d{2}-\d{2}$/.test(date) || (time && !/^\d{2}:\d{2}$/.test(time))) return;
+  const when = fromDateInput(date);
+  if (!APPOINTMENT_TYPES[type] || !when || when < getJakartaToday() || (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))) backToJob(jobId, "err", "schedule");
   const job = await prisma.job.findUnique({ where: { id: jobId }, select: { id: true, jobNumber: true, clientId: true, client: { select: { fullName: true } } } });
   if (!job) return;
-  const when = new Date(`${date}T00:00:00.000Z`);
   const appt = await prisma.appointment.create({
     data: { jobId, clientId: job.clientId, title: `${APPOINTMENT_TYPES[type]} — ${job.jobNumber} ${job.client.fullName}`, date: when, time: time || null, type, notes: notes || null }
   });
@@ -593,7 +619,7 @@ export async function receiveOriginalDocument(jobId: string, formData: FormData)
       jobId,
       clientId: job.clientId,
       description,
-      receivedAt: (/^\d{4}-\d{2}-\d{2}$/.test(date) && fromDateInput(date)) || new Date(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date()) + "T00:00:00.000Z"),
+      receivedAt: fromDateInput(date) ?? getJakartaToday(),
       receivedFrom: String(formData.get("receivedFrom") ?? "").trim().slice(0, 120) || null,
       notes: String(formData.get("notes") ?? "").trim().slice(0, 300) || null,
       receivedById: user.id
@@ -612,7 +638,7 @@ export async function returnOriginalDocument(id: string, formData: FormData) {
   if (returnedTo.length < 2) return;
   await prisma.originalDocument.update({
     where: { id },
-    data: { returnedAt: new Date(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date()) + "T00:00:00.000Z"), returnedTo, returnedById: user.id }
+    data: { returnedAt: getJakartaToday(), returnedTo, returnedById: user.id }
   });
   await writeAuditLog({ userId: user.id, action: "original_document_returned", entityType: "Job", entityId: row.jobId, newValue: { id, description: row.description, returnedTo } });
   revalidatePath(`/jobs/${row.jobId}`);

@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/ui/FilterForm";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -92,9 +93,9 @@ export default async function LegalisirPage(props: Async<{ searchParams?: { q?: 
       </div>
 
       <Card className="!p-0">
-        <form className="border-b border-border p-4">
+        <FilterForm className="border-b border-border p-4">
           <input type="text" name="q" defaultValue={q} placeholder={t("records.legalisir.search")} className={`${field} sm:max-w-md`} />
-        </form>
+        </FilterForm>
         {records.length === 0 ? (
           <div className="p-6">
             <EmptyState title={q ? t("records.common.noMatch") : t("records.legalisir.empty")} />

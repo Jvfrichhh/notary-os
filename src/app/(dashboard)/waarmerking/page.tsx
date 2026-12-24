@@ -1,3 +1,6 @@
+import type { Prisma } from "@prisma/client";
+import { Pager } from "@/components/ui/Pager";
+import { FilterForm } from "@/components/ui/FilterForm";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
@@ -10,8 +13,10 @@ import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
+const PAGE_SIZE = 50;
+
 interface PageProps {
-  searchParams: { q?: string; status?: string; recordStatus?: string };
+  searchParams: { q?: string; status?: string; recordStatus?: string; page?: string };
 }
 
 export default async function WaarmerkingPage(props: Async<PageProps>) {
@@ -23,23 +28,32 @@ export default async function WaarmerkingPage(props: Async<PageProps>) {
   const q = searchParams.q?.trim() ?? "";
   const recordStatus = searchParams.recordStatus === "ARCHIVED" ? "ARCHIVED" : "ACTIVE";
 
+  const status = (["DRAFT", "PROCESS", "DONE"] as const).find((x) => x === searchParams.status);
+  const where = {
+    recordStatus,
+    ...(status ? { status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { number: { contains: q, mode: "insensitive" } },
+            { client: { fullName: { contains: q, mode: "insensitive" } } },
+            { serviceType: { contains: q, mode: "insensitive" } }
+          ]
+        }
+      : {})
+  } satisfies Prisma.WaarmerkingWhereInput;
+  const total = await prisma.waarmerking.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(totalPages, Math.max(1, Math.floor(Number(searchParams.page)) || 1));
+  const pageHref = (n: number) =>
+    `/waarmerking?${new URLSearchParams({ ...(q ? { q } : {}), ...(status ? { status } : {}), ...(recordStatus === "ARCHIVED" ? { recordStatus } : {}), ...(n > 1 ? { page: String(n) } : {}) })}`;
+
   const records = await prisma.waarmerking.findMany({
-    where: {
-      recordStatus,
-      ...(searchParams.status ? { status: searchParams.status as "DRAFT" | "PROCESS" | "DONE" } : {}),
-      ...(q
-        ? {
-            OR: [
-              { number: { contains: q, mode: "insensitive" } },
-              { client: { fullName: { contains: q, mode: "insensitive" } } },
-              { serviceType: { contains: q, mode: "insensitive" } }
-            ]
-          }
-        : {})
-    },
+    where,
     include: { client: true, pic: true, document: true },
     orderBy: { date: "desc" },
-    take: 100
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE
   });
 
   return (
@@ -58,7 +72,7 @@ export default async function WaarmerkingPage(props: Async<PageProps>) {
 
       <Card className="!p-0">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <form className="flex w-full flex-wrap gap-2 sm:max-w-xl">
+          <FilterForm className="flex w-full flex-wrap gap-2 sm:max-w-xl">
             <input
               type="text"
               name="q"
@@ -69,11 +83,11 @@ export default async function WaarmerkingPage(props: Async<PageProps>) {
             <select name="status" defaultValue={searchParams.status ?? ""} className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground">
               <option value="">{tp("Semua Status")}</option>
               <option value="DRAFT">{tp("Draft")}</option>
-              <option value="PROCESS">{tp("Process")}</option>
-              <option value="DONE">{tp("Done")}</option>
+              <option value="PROCESS">{tp("Proses")}</option>
+              <option value="DONE">{tp("Selesai")}</option>
             </select>
             {recordStatus === "ARCHIVED" && <input type="hidden" name="recordStatus" value="ARCHIVED" />}
-          </form>
+          </FilterForm>
 
           <div className="flex gap-1 rounded-md bg-muted p-1 text-sm">
             <Link
@@ -141,6 +155,14 @@ export default async function WaarmerkingPage(props: Async<PageProps>) {
             </table>
           </div>
         )}
+        <Pager
+          page={page}
+          totalPages={totalPages}
+          summary={`${tp("Halaman")} ${page} ${tp("dari")} ${totalPages} (${total} ${tp("data")})`}
+          prevLabel={tp("Sebelumnya")}
+          nextLabel={tp("Berikutnya")}
+          hrefFor={pageHref}
+        />
       </Card>
     </div>
   );

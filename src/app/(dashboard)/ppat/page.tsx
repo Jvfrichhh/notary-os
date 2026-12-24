@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/ui/FilterForm";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
@@ -18,7 +19,8 @@ export default async function PpatRegisterPage(props: Async<{ searchParams: { ye
   const { searchParams } = await unwrapProps(props);
   const user = await requirePermission(PERMISSIONS.VIEW_REPERTORIUM);
   const canEdit = await userHasPermission(user.id, PERMISSIONS.EDIT_REPERTORIUM);
-  const year = Number(searchParams.year) || getJakartaYear();
+  const y = Number(searchParams.year);
+  const year = Number.isInteger(y) && y >= 1945 && y <= 2200 ? y : getJakartaYear();
   const [deeds, years] = await Promise.all([
     prisma.ppatDeed.findMany({
       where: { year, recordStatus: "ACTIVE" },
@@ -40,7 +42,7 @@ export default async function PpatRegisterPage(props: Async<{ searchParams: { ye
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <form className="flex items-center gap-2">
+          <FilterForm className="flex items-center gap-2">
             <select name="year" defaultValue={String(year)} className="rounded-md border border-border bg-background px-3 py-2 text-sm">
               {yearOptions.map((y) => (
                 <option key={y}>{y}</option>
@@ -49,7 +51,7 @@ export default async function PpatRegisterPage(props: Async<{ searchParams: { ye
             <button type="submit" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">
               {tp("Tampilkan")}
             </button>
-          </form>
+          </FilterForm>
           {canEdit && (
             <Link href="/ppat/new" scroll={false} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
               {tp("+ Daftarkan Akta PPAT")}

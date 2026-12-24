@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { assertPermission, PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { requireUser } from "@/lib/session";
+import { fromDateInput } from "@/lib/format";
 
 /** Tambah hari libur nasional / cuti bersama (dipakai menghitung tenggat hari kerja). */
 export async function addHoliday(_prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
@@ -13,8 +14,8 @@ export async function addHoliday(_prev: PopupFormState, formData: FormData): Pro
   await assertPermission(user.id, PERMISSIONS.MANAGE_USERS);
   const date = String(formData.get("date") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim().slice(0, 120);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || name.length < 2) return { error: "Isi tanggal dan nama hari libur." };
-  const when = new Date(`${date}T00:00:00.000Z`);
+  const when = fromDateInput(date);
+  if (!when || name.length < 2) return { error: "Isi tanggal dan nama hari libur." };
   await prisma.holiday.upsert({ where: { date: when }, update: { name }, create: { date: when, name } });
   await writeAuditLog({ userId: user.id, action: "holiday_saved", entityType: "Holiday", entityId: date, newValue: { date, name } });
   revalidatePath("/admin/holidays");

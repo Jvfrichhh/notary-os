@@ -1,5 +1,6 @@
 "use client";
 
+import { DRAFT_DIRTY } from "@/lib/deeds/dirty";
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { Stamp } from "lucide-react";
@@ -65,7 +66,16 @@ export function FinalizeDeedForm({
   };
 
   return (
-    <form action={action} className="space-y-4 rounded-lg border border-primary/40 bg-primary/5 p-4 sm:p-5">
+    <form
+      action={action}
+      onSubmit={(e) => {
+        // Yang disahkan adalah isi yang tersimpan; isian yang belum disimpan akan hilang dari akta.
+        if (document.documentElement.dataset[DRAFT_DIRTY]) {
+          e.preventDefault();
+          window.alert(tp("Isian draft belum disimpan. Klik Simpan dulu, lalu sahkan."));
+        }
+      }}
+      className="space-y-4 rounded-lg border border-primary/40 bg-primary/5 p-4 sm:p-5">
       <div>
         <h2 className="text-base font-bold text-foreground">{tp("Sahkan & Daftarkan")}</h2>
         <p className="text-xs text-muted-foreground">

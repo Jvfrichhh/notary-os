@@ -49,12 +49,13 @@ async function withRetry<T>(field: string, fn: () => Promise<T>): Promise<T> {
 
 /**
  * Angka uang dari isian (format Indonesia): "1.500.000", "Rp 1.500.000,00",
- * "1500000" -> 1500000. Bagian desimal setelah koma diabaikan (rupiah bulat).
+ * "1500000", "1,500,000" -> 1500000. Sen diabaikan (rupiah bulat).
  */
 export function parseMoney(value: unknown): number {
   const raw = String(value ?? "").trim();
   if (!raw) return 0;
-  const intPart = raw.replace(/^rp\.?/i, "").split(",")[0];
+  // "1.500.000,00" dan "1,500,000.00" sama-sama 1500000: hanya 1-2 angka terakhir setelah koma/titik yang dianggap sen.
+  const intPart = raw.replace(/^rp\.?/i, "").trim().replace(/[.,]\d{0,2}\s*-?$/, "");
   const n = Number(intPart.replace(/[^\d]/g, ""));
   return Number.isFinite(n) ? n : 0;
 }
@@ -116,12 +117,15 @@ export async function recordReceipt(input: {
       });
       const total = Number(after.totalAmount);
       const paid = Number(after.paidAmount);
+      // Dua orang mencatat bersamaan: yang kedua ditolak bila melebihi tagihan.
+      if (total > 0 && paid > total) throw new Error("RECEIPT_OVER");
       const isFirst = paid - input.amount <= 0;
       await tx.payment.update({
         where: { id: input.paymentId },
         data: {
           remainingAmount: Math.max(total - paid, 0),
-          status: derivePaymentStatus(total, paid, after.status === "REFUNDED"),
+          // Uang masuk lagi setelah refund: status kembali mengikuti angka.
+          status: derivePaymentStatus(total, paid),
           // Pembayaran pertama dicatat sebagai uang muka bila belum lunas.
           downPayment: isFirst && Number(after.downPayment) <= 0 && paid < total ? input.amount : undefined
         }
@@ -139,6 +143,9 @@ export async function voidReceipt(receiptId: string, reason: string) {
       select: { id: true, amount: true, voidedAt: true, paymentId: true }
     });
     if (r.voidedAt) return r;
+    // Uangnya sudah dikembalikan ke klien (refund): membatalkan kuitansi membuat catatan uang minus.
+    const p = await tx.payment.findUniqueOrThrow({ where: { id: r.paymentId }, select: { paidAmount: true } });
+    if (Number(p.paidAmount) < Number(r.amount)) throw new Error("VOID_REFUNDED");
     await tx.paymentReceipt.update({ where: { id: r.id }, data: { voidedAt: new Date(), voidReason: reason } });
     const after = await tx.payment.update({
       where: { id: r.paymentId },

@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/ui/FilterForm";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -6,7 +7,7 @@ import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { classifyDeadline, formatDate, formatStatusLabel } from "@/lib/format";
+import { classifyDeadline, formatDate, formatStatusLabel, getJakartaToday } from "@/lib/format";
 import { JOB_STATUSES } from "@/lib/jobStatus";
 import { cn } from "@/lib/utils";
 import { unwrapProps, type Async } from "@/lib/pageProps";
@@ -21,7 +22,7 @@ const KANBAN_LIMIT = 300;
 export const dynamic = "force-dynamic";
 
 interface JobsPageProps {
-  searchParams: { view?: string; q?: string; status?: string; mine?: string; nopic?: string; page?: string };
+  searchParams: { view?: string; q?: string; status?: string; mine?: string; nopic?: string; late?: string; page?: string };
 }
 
 export default async function JobsPage(props: Async<JobsPageProps>) {
@@ -35,33 +36,40 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
   const mine = searchParams.mine === "1";
   const statusFilter = JOB_STATUSES.find((s) => s === searchParams.status);
   const noPic = searchParams.nopic === "1";
+  const late = searchParams.late === "1";
   const page = Math.max(1, Math.floor(Number(searchParams.page) || 1));
 
   const where: Prisma.JobWhereInput = {
       recordStatus: "ACTIVE",
       ...(mine ? { picId: user.id } : {}),
-      ...(noPic ? { picId: null, status: { notIn: ["COMPLETED", "CANCELLED"] } } : {}),
+      ...(noPic || late ? { status: { notIn: ["COMPLETED", "CANCELLED"] } } : {}),
+      ...(noPic ? { picId: null } : {}),
+      ...(late ? { deadline: { lt: getJakartaToday() } } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
       ...(q
         ? {
             OR: [
               { jobNumber: { contains: q, mode: "insensitive" } },
               { description: { contains: q, mode: "insensitive" } },
-              { client: { fullName: { contains: q, mode: "insensitive" } } }
+              { client: { fullName: { contains: q, mode: "insensitive" } } },
+              { serviceType: { name: { contains: q, mode: "insensitive" } } },
+              { pic: { name: { contains: q, mode: "insensitive" } } }
             ]
           }
         : {})
   };
-  const [total, noPicCount] = await Promise.all([
+  const open: Prisma.JobWhereInput = { recordStatus: "ACTIVE", status: { notIn: ["COMPLETED", "CANCELLED"] } };
+  const [total, lateCount, noPicCount] = await Promise.all([
     prisma.job.count({ where }),
-    prisma.job.count({ where: { recordStatus: "ACTIVE", picId: null, status: { notIn: ["COMPLETED", "CANCELLED"] } } })
+    prisma.job.count({ where: { ...open, deadline: { lt: getJakartaToday() } } }),
+    prisma.job.count({ where: { ...open, picId: null } })
   ]);
   const totalPages = view === "kanban" ? 1 : Math.max(1, Math.ceil(total / PAGE_SIZE));
   const skip: number = view === "kanban" ? 0 : (Math.min(page, totalPages) - 1) * PAGE_SIZE;
   const take: number = view === "kanban" ? KANBAN_LIMIT : PAGE_SIZE;
   const jobs = await prisma.job.findMany({
     where,
-    orderBy: { createdAt: "desc" },
+    orderBy: late ? { deadline: "asc" } : { createdAt: "desc" },
     select: {
       id: true,
       jobNumber: true,
@@ -76,14 +84,15 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
     take
   });
 
-  const qsSuffix = `${q ? `&q=${encodeURIComponent(q)}` : ""}${mine ? "&mine=1" : ""}${noPic ? "&nopic=1" : ""}${statusFilter ? `&status=${statusFilter}` : ""}`;
+  const qsSuffix = `${q ? `&q=${encodeURIComponent(q)}` : ""}${mine ? "&mine=1" : ""}${noPic ? "&nopic=1" : ""}${late ? "&late=1" : ""}${statusFilter ? `&status=${statusFilter}` : ""}`;
   const pageHref = (n: number) => `/jobs?view=table${qsSuffix}${n > 1 ? `&page=${n}` : ""}`;
-  const filterLink = (opts: { mine?: boolean; status?: string; nopic?: boolean }) => {
+  const filterLink = (opts: { mine?: boolean; status?: string; nopic?: boolean; late?: boolean }) => {
     const p = new URLSearchParams();
     if (view === "kanban") p.set("view", "kanban");
     if (q) p.set("q", q);
     if (opts.mine) p.set("mine", "1");
     if (opts.nopic) p.set("nopic", "1");
+    if (opts.late) p.set("late", "1");
     if (opts.status) p.set("status", opts.status);
     const qs = p.toString();
     return `/jobs${qs ? `?${qs}` : ""}`;
@@ -108,7 +117,7 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <form className="w-full sm:max-w-xs">
+        <FilterForm className="w-full sm:max-w-xs">
           <input
             type="text"
             name="q"
@@ -120,15 +129,21 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
           {mine && <input type="hidden" name="mine" value="1" />}
           {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
           {noPic && <input type="hidden" name="nopic" value="1" />}
-        </form>
+          {late && <input type="hidden" name="late" value="1" />}
+        </FilterForm>
 
         <div className="flex flex-wrap gap-1 text-xs">
           {[
-            { label: tp("Semua"), href: filterLink({}), active: !mine && !noPic && !statusFilter },
+            { label: tp("Semua"), href: filterLink({}), active: !mine && !noPic && !late && !statusFilter },
             { label: tp("Job Saya"), href: filterLink({ mine: true }), active: mine && !statusFilter },
             { label: `${tp("Belum ada PIC")} (${noPicCount})`, href: filterLink({ nopic: true }), active: noPic && !statusFilter },
+            { label: `${tp("Terlambat")} (${lateCount})`, href: filterLink({ late: true }), active: late && !statusFilter },
             { label: tp("Menunggu Persetujuan"), href: filterLink({ status: "REVIEW" }), active: statusFilter === "REVIEW" },
-            { label: tp("Siap Tanda Tangan"), href: filterLink({ status: "READY_FOR_SIGNING" }), active: statusFilter === "READY_FOR_SIGNING" }
+            { label: tp("Siap Tanda Tangan"), href: filterLink({ status: "READY_FOR_SIGNING" }), active: statusFilter === "READY_FOR_SIGNING" },
+            // Filter status dari Dashboard tetap terlihat; klik untuk melepasnya.
+            ...(statusFilter && statusFilter !== "REVIEW" && statusFilter !== "READY_FOR_SIGNING"
+              ? [{ label: `${tp("Status")}: ${tp(formatStatusLabel(statusFilter))} ✕`, href: filterLink({}), active: true }]
+              : [])
           ].map((f) => (
             <Link
               key={f.label}
@@ -162,8 +177,8 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
       {jobs.length === 0 ? (
         <Card>
           <EmptyState
-            title={mine || noPic || statusFilter ? tp("Tidak ada pekerjaan untuk filter ini.") : tp("Belum ada pekerjaan.")}
-            actionLabel={canCreate && !mine && !noPic && !statusFilter ? tp("Tambah Klien & Pekerjaan") : undefined}
+            title={q || mine || noPic || late || statusFilter ? tp("Tidak ada pekerjaan untuk filter ini.") : tp("Belum ada pekerjaan.")}
+            actionLabel={canCreate && !q && !mine && !noPic && !late && !statusFilter ? tp("Tambah Klien & Pekerjaan") : undefined}
             actionHref="/clients/new"
           />
         </Card>

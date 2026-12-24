@@ -41,7 +41,7 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
       createdAt: true,
       serviceType: { select: { name: true, category: true } },
       ppatStages: { select: { step: true, doneAt: true } },
-      ppatDeeds: { select: { deedType: true }, take: 1 },
+      ppatDeeds: { where: { recordStatus: "ACTIVE" }, select: { deedType: true }, take: 1 },
       pic: { select: { name: true } },
       deedDrafts: {
         where: { deedId: null, ppatDeedId: null, reviews: { some: {} } },
@@ -60,6 +60,7 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
           totalAmount: true,
           paidAmount: true,
           remainingAmount: true,
+          status: true,
           receipts: { where: { voidedAt: null }, orderBy: { paidAt: "asc" }, select: { id: true, receiptNumber: true, amount: true, paidAt: true } }
         }
       },
@@ -99,11 +100,11 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
     ...statusLogs.flatMap((log) => {
       const next = (log.newValue as { status?: string } | null)?.status as JobStatus | undefined;
       return next && next in PORTAL_JOB_STATUS
-        ? [{ id: log.id, at: log.timestamp, title: `Status: ${tp(portalStatusLabel(next))}` }]
+        ? [{ id: log.id, at: log.timestamp, title: portalStatusLabel(next) }]
         : [];
     })
   ];
-  if (job.completionDate && job.status === "COMPLETED") {
+  if (job.completionDate && job.status === "COMPLETED" && !statusLogs.some((l) => (l.newValue as { status?: string } | null)?.status === "COMPLETED")) {
     timeline.push({ id: "completed", at: job.completionDate, title: "Pekerjaan selesai" });
   }
 
@@ -148,7 +149,7 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
       </Card>
 
       {/* Yang perlu dilakukan klien tampil paling atas (penting di HP). */}
-      {job.deedDrafts.map((d) => {
+      {(jobClosed ? [] : job.deedDrafts).map((d) => {
         const r = d.reviews[0];
         const state = reviewState(r, draftHash(d.data));
         return (
@@ -299,9 +300,9 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
         <Card>
           <h2 className="mb-3 text-base font-bold text-foreground">{tp("Informasi")}</h2>
           <dl className="space-y-2 text-sm">
-            <Row label={tp("Target selesai")} value={job.deadline ? formatDate(job.deadline) : "Belum ditentukan"} />
-            <Row label={tp("Mulai dikerjakan")} value={job.startDate ? formatDate(job.startDate) : "—"} />
-            <Row label={tp("Selesai")} value={job.completionDate ? formatDate(job.completionDate) : "—"} />
+            <Row label={tp("Target selesai")} value={job.deadline ? formatDate(job.deadline) : tp("Belum ditentukan")} />
+            <Row label={tp("Mulai dikerjakan")} value={formatDateJakarta(job.startDate)} />
+            <Row label={tp("Selesai")} value={formatDateJakarta(job.completionDate)} />
             <Row label={tp("Penanggung jawab")} value={job.pic?.name ?? "—"} />
           </dl>
         </Card>
@@ -343,7 +344,7 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
             <dl className="space-y-1 text-sm">
               <Row label={tp("Total biaya")} value={formatCurrency(p.totalAmount)} />
               <Row label={tp("Sudah dibayar")} value={formatCurrency(p.paidAmount)} />
-              <Row label={tp("Sisa")} value={Number(p.remainingAmount) > 0 ? formatCurrency(p.remainingAmount) : "Lunas"} />
+              <Row label={tp("Sisa")} value={p.status === "REFUNDED" ? tp("Dikembalikan") : Number(p.remainingAmount) > 0 ? formatCurrency(p.remainingAmount) : tp("Lunas")} />
             </dl>
             {p.receipts.length > 0 && (
               <ul className="mt-3 space-y-1 border-t border-border pt-2 text-xs">
@@ -369,7 +370,7 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
               <li key={t.id} className="flex gap-3">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
                 <div>
-                  <p className="text-foreground">{t.title}</p>
+                  <p className="text-foreground">{tp(t.title)}</p>
                   <p className="text-xs text-muted-foreground">{formatDateTime(t.at)}</p>
                 </div>
               </li>

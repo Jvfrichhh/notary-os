@@ -81,8 +81,10 @@ export async function createWaarmerking(_prevState: WaarmerkingFormState, formDa
         notes: toNullable(data.notes ?? "")
       }
     });
-  } catch {
-    return { formError: "Nomor Waarmerking sudah digunakan." };
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") return { errors: { number: ["Nomor Waarmerking sudah digunakan."] } };
+    console.error("[waarmerking] gagal menyimpan", err);
+    return { formError: "Gagal menyimpan. Periksa isian lalu coba lagi." };
   }
 
   await writeAuditLog({
@@ -135,8 +137,10 @@ export async function updateWaarmerking(id: string, _prevState: WaarmerkingFormS
         notes: toNullable(data.notes ?? "")
       }
     });
-  } catch {
-    return { formError: "Nomor Waarmerking sudah digunakan." };
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") return { errors: { number: ["Nomor Waarmerking sudah digunakan."] } };
+    console.error("[waarmerking] gagal menyimpan", err);
+    return { formError: "Gagal menyimpan. Periksa isian lalu coba lagi." };
   }
 
   await writeAuditLog({

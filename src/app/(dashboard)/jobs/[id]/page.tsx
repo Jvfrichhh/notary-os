@@ -30,7 +30,8 @@ import {
   createAppointment,
   cancelAppointment,
   receiveOriginalDocument,
-  returnOriginalDocument
+  returnOriginalDocument,
+  reopenJob
 } from "@/app/(dashboard)/jobs/actions";
 import { ClientUploadReview } from "@/components/jobs/ClientUploadReview";
 import { DocumentAiPanel } from "@/components/documents/DocumentAiPanel";
@@ -51,6 +52,7 @@ import { getT } from "@/lib/i18n/server";
 import { Popup } from "@/components/popup/Popup";
 import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { isNotary as isNotaryRole } from "@/lib/trash";
+import { JobStatusForm } from "@/components/jobs/JobStatusForm";
 import { PmpjForm, type PmpjInitial } from "@/components/jobs/PmpjForm";
 import { missingIdentity, missingPmpj, RISK_TONE } from "@/lib/pmpj";
 
@@ -172,7 +174,7 @@ export default async function JobDetailPage(props: Async<{
     nomor: job.jobNumber,
     dokumenKurang: job.checklists.flatMap((c) => c.items.filter((i) => i.isRequired && i.status === "MISSING").map((i) => i.label)).slice(0, 15),
     jadwal: nextAppt ? { judul: nextAppt.title, tanggal: formatDate(nextAppt.date), jam: nextAppt.time } : null,
-    sisaTagihan: job.payments.reduce((n, p) => n + Number(p.remainingAmount ?? 0), 0),
+    sisaTagihan: job.payments.filter((p) => p.recordStatus === "ACTIVE" && p.status !== "REFUNDED").reduce((n, p) => n + Number(p.remainingAmount ?? 0), 0),
     portalUrl: portalOrigin() ? `${portalOrigin()}/portal` : null
   });
   const pmpjIdentity = missingIdentity(job.client);
@@ -228,7 +230,9 @@ export default async function JobDetailPage(props: Async<{
     approved: "Pekerjaan disetujui; PIC diberi tahu untuk menyiapkan penandatanganan.",
     revision: "Permintaan revisi terkirim ke PIC.",
     edited: "Perubahan pekerjaan tersimpan.",
-    covernote: `Covernote ${searchParams?.cn ?? ""} dibuat dan tersimpan di Document Vault.`
+    status: "Status pekerjaan diubah.",
+    reopened: "Pekerjaan dibuka lagi.",
+    covernote: "Covernote dibuat dan tersimpan di Document Vault."
   };
   const ERR_MSG: Record<string, string> = {
     nodraft: "Buat dan simpan draft akta dulu sebelum mengajukan ke Notaris.",
@@ -237,6 +241,9 @@ export default async function JobDetailPage(props: Async<{
     note: "Tulis catatan revisi minimal 3 huruf.",
     edit: "Isian tidak valid; periksa kembali.",
     pic: "Staf yang dipilih tidak aktif.",
+    status: "Status tidak berubah. Mungkin sudah diubah orang lain, atau masih ada draft akta yang belum disahkan.",
+    schedule: "Jadwal tidak tersimpan. Periksa tanggal (tidak boleh sudah lewat) dan jamnya.",
+    future: "Tanggal selesai tahap belum terjadi.",
     covernote: "Isi nama bank, nama debitur, dan minimal satu uraian."
   };
   const flashOk = searchParams?.ok ? OK_MSG[searchParams.ok] : undefined;
@@ -246,7 +253,7 @@ export default async function JobDetailPage(props: Async<{
     <div className="space-y-6">
       {flashOk && (
         <div className="rounded-md border border-status-on-track/40 bg-status-on-track/10 px-3 py-2 text-sm text-foreground">
-          {flashOk}
+          {tp(flashOk)} {searchParams?.ok === "covernote" ? searchParams.cn : null}
           {searchParams?.ok === "covernote" && searchParams.doc && (
             <>
               {" "}
@@ -259,7 +266,7 @@ export default async function JobDetailPage(props: Async<{
       )}
       {flashErr && (
         <div role="alert" className="rounded-md border border-status-overdue/40 bg-status-overdue/10 px-3 py-2 text-sm text-foreground">
-          {flashErr}
+          {tp(flashErr)}
         </div>
       )}
       {searchParams?.portal && <PortalAccountBanner status={searchParams.portal} />}
@@ -562,7 +569,7 @@ export default async function JobDetailPage(props: Async<{
                             outdated: ["perlu dibagikan ulang ke klien", "text-status-due-soon"]
                           };
                           const v = map[st];
-                          return v ? <span className={`ml-2 text-xs font-normal ${v[1]}`}>· {v[0]}</span> : null;
+                          return v ? <span className={`ml-2 text-xs font-normal ${v[1]}`}>· {tp(v[0])}</span> : null;
                         })()}
                     </Link>
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -696,7 +703,7 @@ export default async function JobDetailPage(props: Async<{
                       <p className={past ? "text-muted-foreground" : "font-medium text-foreground"}>
                         {a.type === "signing" ? tp("Tanda tangan akta") : a.type === "follow-up" ? tp("Tindak lanjut") : tp("Pertemuan")} · {formatDate(a.date)}
                         {a.time ? tp(" · {0} WIB", [a.time]) : ""}
-                        {past ? " (lewat)" : ""}
+                        {past ? ` ${tp("(lewat)")}` : ""}
                       </p>
                       {a.notes && <p className="break-words text-xs text-muted-foreground">{a.notes}</p>}
                     </div>
@@ -1071,28 +1078,20 @@ export default async function JobDetailPage(props: Async<{
             <h2 className="mb-3 text-base font-bold text-foreground">{tp("Ubah Status")}</h2>
             <p className="mb-2 text-xs text-muted-foreground">{tp("Status juga berubah otomatis: dokumen lengkap, diajukan, disetujui, dan akta disahkan.")}</p>
             {isFinal ? (
-              <p className="text-sm text-muted-foreground">{tp("Job ini sudah final (")}{tp(formatStatusLabel(job.status))}).</p>
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {job.status === "COMPLETED" ? tp("Pekerjaan ini sudah selesai.") : tp("Pekerjaan ini dibatalkan.")}
+                </p>
+                {isNotary && (
+                  <form action={reopenJob.bind(null, job.id)} className="mt-3">
+                    <ConfirmButton message={tp("Buka lagi pekerjaan ini? Statusnya kembali berjalan dan klien melihatnya di portal.")} className="w-full rounded-md border border-border py-2 text-sm font-medium text-foreground hover:bg-muted">
+                      {tp("Buka lagi pekerjaan")}
+                    </ConfirmButton>
+                  </form>
+                )}
+              </>
             ) : canEdit && nextStatuses.length > 0 ? (
-              <form action={changeJobStatusForm.bind(null, job.id)} className="space-y-2">
-                <select
-                  name="status"
-                  defaultValue=""
-                  required
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-                >
-                  <option value="" disabled>
-                    {tp("— Pilih status baru —")}
-                  </option>
-                  {nextStatuses.map((s) => (
-                    <option key={s} value={s}>
-                      {tp(formatStatusLabel(s))}
-                    </option>
-                  ))}
-                </select>
-                <button type="submit" className="w-full rounded-md bg-primary py-2 text-sm font-medium text-primary-foreground hover:opacity-90">
-                  {tp("Simpan Status")}
-                </button>
-              </form>
+              <JobStatusForm action={changeJobStatusForm.bind(null, job.id)} options={nextStatuses.map((x) => ({ value: x, label: tp(formatStatusLabel(x)) }))} />
             ) : canEdit ? (
               <p className="text-sm text-muted-foreground">{tp("Tidak ada perubahan status manual yang tersedia.")}</p>
             ) : (
@@ -1142,7 +1141,7 @@ export default async function JobDetailPage(props: Async<{
               <ol className="space-y-2 text-sm">
                 {timeline.map((t) => (
                   <li key={t.id} className="border-l-2 border-border pl-3">
-                    <p className="text-foreground">{timelineLabel(t.action, t.newValue)}</p>
+                    <p className="text-foreground">{tp(...timelineLabel(t.action, t.newValue))}</p>
                     <p className="text-xs text-muted-foreground">
                       {fmtDeedTime(t.timestamp)} · {t.user?.name ?? tp("Sistem")}
                     </p>
@@ -1169,56 +1168,64 @@ const STAGE_LABELS: Record<string, string> = {
 };
 const stageLabel = (step: unknown) => (typeof step === "string" ? STAGE_LABELS[step] ?? step : "");
 
-/** Kalimat riwayat yang mudah dibaca dari entri audit log. */
-function timelineLabel(action: string, value: unknown): string {
+/** Kalimat riwayat yang mudah dibaca dari entri audit log: [frasa, isian]. */
+function timelineLabel(action: string, value: unknown): [string, string[]] {
   const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
-  const status = typeof v.status === "string" ? formatStatusLabel(v.status) : "";
-  const reason = typeof v.reason === "string" ? v.reason : "";
+  const str = (k: string) => (typeof v[k] === "string" ? (v[k] as string) : "");
+  const status = str("status") ? formatStatusLabel(str("status")) : "";
   switch (action) {
-    case "job_created":
-      return "Pekerjaan dibuat";
     case "job_status_changed":
-      return `Status diubah menjadi ${status}`;
+      return v.reopened ? ["Pekerjaan dibuka lagi", []] : ["Status diubah menjadi {0}", [status]];
     case "job_status_auto":
-      return `Status otomatis: ${status}${reason ? ` (${reason})` : ""}`;
-    case "job_updated":
-      return "Data pekerjaan diubah";
-    case "deed_draft_created":
-      return "Draft akta dibuat";
-    case "deed_draft_deleted":
-      return "Draft akta dihapus";
+      return str("reason") ? ["Status otomatis: {0} ({1})", [status, str("reason")]] : ["Status otomatis: {0}", [status]];
+    case "job_bulk_cleanup":
+      return ["Diubah lewat Rapikan Data", []];
     case "covernote_issued":
-      return `Covernote ${typeof v.number === "string" ? v.number : ""} dibuat${typeof v.bank === "string" ? ` untuk ${v.bank}` : ""}`;
+      return str("bank") ? ["Covernote {0} dibuat untuk {1}", [str("number"), str("bank")]] : ["Covernote {0} dibuat", [str("number")]];
     case "covernote_saved":
-      return `File covernote ${typeof v.number === "string" ? v.number : ""} disimpan di Dokumen`;
+      return ["File covernote {0} disimpan di Dokumen", [str("number")]];
     case "ppat_stage_done":
-      return `Tahap PPAT selesai: ${stageLabel(v.step)}${typeof v.reference === "string" && v.reference ? ` (${v.reference})` : ""}`;
+      return str("reference") ? ["Tahap PPAT selesai: {0} ({1})", [stageLabel(v.step), str("reference")]] : ["Tahap PPAT selesai: {0}", [stageLabel(v.step)]];
     case "ppat_stage_undone":
-      return `Tahap PPAT dibatalkan: ${stageLabel(v.step)}`;
-    case "ppat_submitted_bpn":
-      return "Akta PPAT disampaikan ke Kantor Pertanahan";
-    case "deed_draft_shared":
-      return "Draft akta dibagikan ke klien untuk diperiksa";
-    case "deed_draft_updated":
-      return "Draft akta diubah";
-    case "deed_created":
-      return "Akta dicatat di Lemari Arsip";
-    case "deed_status_changed":
-      return "Status akta diubah";
-    case "deed_archived":
-      return "Akta diarsipkan";
-    case "deed_restored":
-      return "Akta dipulihkan dari arsip";
-    case "ppat_deed_updated":
-      return "Data akta PPAT diubah";
+      return ["Tahap PPAT dibatalkan: {0}", [stageLabel(v.step)]];
     case "ppat_deed_registered":
-      return `Akta PPAT ${typeof v.deedNumber === "string" ? v.deedNumber : ""} didaftarkan`;
+      return ["Akta PPAT {0} didaftarkan", [str("deedNumber")]];
     case "deed_draft_finalized":
-      return `Akta disahkan${typeof v.deedNumber === "string" ? ` · No. ${v.deedNumber}` : ""}`;
+      return str("deedNumber") ? ["Akta disahkan · No. {0}", [str("deedNumber")]] : ["Akta disahkan", []];
+    case "appointment_created":
+      return ["Jadwal {0} dibuat", [str("date") ? formatDate(str("date")) : ""]];
+    case "original_document_received":
+      return ["Dokumen asli diterima: {0}", [str("description")]];
+    case "original_document_returned":
+      return ["Dokumen asli dikembalikan: {0}", [str("description")]];
     default:
-      return action.replace(/_/g, " ");
+      return [TIMELINE_TEXT[action] ?? action.replace(/_/g, " "), []];
   }
 }
+
+const TIMELINE_TEXT: Record<string, string> = {
+  job_created: "Pekerjaan dibuat",
+  job_updated: "Data pekerjaan diubah",
+  job_company_linked: "Dihubungkan dengan Data Perseroan",
+  pmpj_saved: "PMPJ disimpan",
+  appointment_cancelled: "Jadwal dibatalkan",
+  deed_draft_created: "Draft akta dibuat",
+  deed_draft_updated: "Draft akta diubah",
+  deed_draft_deleted: "Draft akta dihapus",
+  deed_draft_shared: "Draft akta dibagikan ke klien untuk diperiksa",
+  deed_draft_synced_from_client: "Draft akta diperbarui dari data klien",
+  deed_draft_client_approved: "Klien menyetujui draft akta",
+  deed_draft_client_changes: "Klien minta koreksi draft akta",
+  deed_created: "Akta dicatat di Lemari Arsip",
+  deed_updated: "Data akta diubah",
+  deed_status_changed: "Status akta diubah",
+  deed_archived: "Akta diarsipkan",
+  deed_restored: "Akta dipulihkan dari arsip",
+  deed_correction_recorded: "Berita acara pembetulan dicatat",
+  deed_correction_delivered: "Berita acara pembetulan disampaikan",
+  ppat_deed_updated: "Data akta PPAT diubah",
+  ppat_submitted_bpn: "Akta PPAT disampaikan ke Kantor Pertanahan"
+};
 
 const fieldCls =
   "w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30";

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { isNotary } from "@/lib/trash";
+import { fromDateInput, getJakartaToday } from "@/lib/format";
 
 /**
  * Rapikan Data (khusus Notaris): aksi massal untuk pekerjaan & data klien lama.
@@ -42,11 +43,7 @@ export async function bulkUpdateJobs(
   const jobs = await prisma.job.findMany({ where: { id: { in: list }, recordStatus: "ACTIVE" }, select: { id: true, status: true, picId: true, deadline: true } });
   if (!jobs.length) return { error: "Pekerjaan tidak ditemukan." };
 
-  const day = (s: string) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-    const d = new Date(`${s}T00:00:00.000Z`);
-    return Number.isNaN(d.getTime()) ? null : d;
-  };
+  const day = fromDateInput;
 
   let data: Record<string, unknown>;
   let label: string;
@@ -54,6 +51,7 @@ export async function bulkUpdateJobs(
     case "complete": {
       const d = day(action.date);
       if (!d) return { error: "Tanggal selesai tidak valid." };
+      if (d > getJakartaToday()) return { error: "Tanggal selesai belum terjadi." };
       data = { status: "COMPLETED", completionDate: d };
       label = "ditandai selesai";
       break;
@@ -63,7 +61,7 @@ export async function bulkUpdateJobs(
       label = "dibatalkan";
       break;
     case "start":
-      data = { status: "IN_PROGRESS" };
+      data = { status: "IN_PROGRESS", completionDate: null };
       label = "dikembalikan ke Diproses";
       break;
     case "pic": {
@@ -83,6 +81,16 @@ export async function bulkUpdateJobs(
   }
 
   await prisma.job.updateMany({ where: { id: { in: jobs.map((j) => j.id) } }, data });
+  if (action.kind === "pic") {
+    // Sama seperti mengganti PIC satu per satu: tugas yang belum selesai ikut pindah, pekerjaan di Masuk mulai berjalan.
+    const lama = [...new Set(jobs.map((j) => j.picId).filter((x): x is string => !!x && x !== action.userId))];
+    for (const picId of [null, ...lama])
+      await prisma.jobTask.updateMany({
+        where: { jobId: { in: jobs.filter((j) => picId === null || j.picId === picId).map((j) => j.id) }, status: { not: "DONE" }, assignedTo: picId },
+        data: { assignedTo: action.userId }
+      });
+    await prisma.job.updateMany({ where: { id: { in: jobs.filter((j) => j.status === "INBOX").map((j) => j.id) } }, data: { status: "IN_PROGRESS" } });
+  }
   await prisma.auditLog.createMany({
     data: jobs.map((j) => ({
       userId: user.id,

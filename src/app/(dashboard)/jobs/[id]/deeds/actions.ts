@@ -14,7 +14,7 @@ import { autoSetJobStatus, notifyJobPeople } from "@/lib/jobAutomation";
 import { deedOrderIssues, nextDeedNumber, ppatOrderIssues } from "@/lib/deeds/numbering";
 import { missingPmpj } from "@/lib/pmpj";
 import { nextPpatSequence, registerPpatDeed } from "@/lib/ppat";
-import { fromDateInput, officialDateError } from "@/lib/format";
+import { formatDateTime, fromDateInput, officialDateError } from "@/lib/format";
 import { createStatutoryTasks } from "@/lib/compliance/statutory";
 import { draftHash, reviewState } from "@/lib/deeds/review";
 import { renderDeed } from "@/lib/deeds/render";
@@ -219,8 +219,9 @@ export async function refreshDraftFromClient(draftId: string) {
   const niks = new Set([norm(now.nik)]);
   const current = (draft.data ?? {}) as DeedData;
   for (const h of history) {
-    const pv = (h.previousValue ?? {}) as { fullName?: string };
+    const pv = (h.previousValue ?? {}) as { fullName?: string; nik?: string | null };
     if (pv.fullName) names.add(norm(pv.fullName));
+    if (pv.nik) niks.add(norm(pv.nik));
   }
   names.delete("");
   niks.delete("");
@@ -251,8 +252,10 @@ async function unchangedSince(draftId: string, since: Date): Promise<boolean> {
 /** Simpan isian draft (JSON dari form). */
 export async function saveDeedDraft(
   draftId: string,
-  json: string
-): Promise<{ ok: boolean; error?: string; warning?: string; savedAt?: string; vaultFiles?: number }> {
+  json: string,
+  /** Waktu simpan terakhir yang dilihat layar ini: mencegah menimpa perubahan orang lain. */
+  base?: string
+): Promise<{ ok: boolean; conflict?: boolean; error?: string; warning?: string; savedAt?: string; vaultFiles?: number }> {
   const user = await requireUser();
   await assertPermission(user.id, PERMISSIONS.EDIT_JOBS);
   if (json.length > MAX_DATA_BYTES) return { ok: false, error: "Data terlalu besar." };
@@ -264,20 +267,29 @@ export async function saveDeedDraft(
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, error: "Data tidak valid." };
 
-  const draft = await prisma.deedDraft.findUnique({ where: { id: draftId }, select: { id: true, jobId: true, deedId: true, ppatDeedId: true, data: true, updatedAt: true } });
+  const draft = await prisma.deedDraft.findUnique({ where: { id: draftId }, select: { id: true, jobId: true, deedId: true, ppatDeedId: true, data: true, updatedAt: true, updatedById: true } });
   if (!draft) return { ok: false, error: "Draft tidak ditemukan." };
   if (draft.deedId || draft.ppatDeedId) return { ok: false, error: "Draft sudah disahkan dan terkunci." };
+  const sama = sameJson(draft.data, data);
+  if (base && !sama && draft.updatedAt.toISOString() !== base) {
+    const oleh = draft.updatedById ? await prisma.user.findUnique({ where: { id: draft.updatedById }, select: { name: true } }) : null;
+    return {
+      ok: false,
+      conflict: true,
+      error: `Belum tersimpan: draft ini sudah diubah ${oleh?.name ?? "orang lain"} pada ${formatDateTime(draft.updatedAt)}, setelah Anda membukanya.`
+    };
+  }
   // Tidak ada perubahan -> tidak perlu versi dokumen baru di Document Vault.
-  if (sameJson(draft.data, data)) {
+  if (sama) {
     const hasVault = await prisma.document.count({ where: { jobId: draft.jobId, description: { contains: `[draft-akta:${draftId}:` } } });
     if (hasVault > 0) return { ok: true, savedAt: draft.updatedAt.toISOString(), vaultFiles: 0 };
   }
   // Hanya tersimpan bila draft belum disahkan (bersamaan dengan pengesahan -> ditolak).
   const saved = await prisma.deedDraft.updateMany({
-    where: { id: draftId, deedId: null, ppatDeedId: null },
+    where: { id: draftId, deedId: null, ppatDeedId: null, updatedAt: draft.updatedAt },
     data: { data: data as Prisma.InputJsonValue, updatedById: user.id }
   });
-  if (saved.count === 0) return { ok: false, error: "Draft sudah disahkan dan terkunci." };
+  if (saved.count === 0) return { ok: false, error: "Draft baru saja disahkan atau diubah orang lain. Muat ulang halaman untuk melihat isi terbarunya." };
   const updated = await prisma.deedDraft.findUniqueOrThrow({ where: { id: draftId }, select: { updatedAt: true } });
   // Minuta & Salinan (.docx) ikut tersimpan di Document Vault sebagai Dokumen Kerja.
   const vault = await syncDraftToVault(draftId, user.id);

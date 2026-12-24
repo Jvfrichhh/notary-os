@@ -221,6 +221,7 @@ export default async function DeedDraftPage(props: Async<{
         draftId={draft.id}
         sections={sectionsFor(template)}
         initialData={data}
+        savedAt={draft.updatedAt.toISOString()}
         canEdit={canEdit}
         submitJobId={canSubmit ? draft.job.id : undefined}
         labels={labels}

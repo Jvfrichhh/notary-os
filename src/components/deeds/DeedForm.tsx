@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, useRef } from "react";
 import { Download, Plus, Save, Send, Trash2 } from "lucide-react";
+import { DRAFT_DIRTY } from "@/lib/deeds/dirty";
 import { saveDeedDraft } from "@/app/(dashboard)/jobs/[id]/deeds/actions";
 import { submitJobForReview } from "@/app/(dashboard)/jobs/actions";
 import { isFieldVisible, PERSON_FIELDS, type DeedData, type FieldDef, type Person, type SectionDef } from "@/lib/deeds/schema";
@@ -235,6 +236,7 @@ export function DeedForm({
   draftId,
   sections,
   initialData,
+  savedAt,
   canEdit,
   submitJobId,
   labels = { minuta: "Minuta", salinan: "Salinan" }
@@ -242,6 +244,8 @@ export function DeedForm({
   draftId: string;
   sections: SectionDef[];
   initialData: DeedData;
+  /** Waktu simpan terakhir saat halaman dibuka. */
+  savedAt: string;
   canEdit: boolean;
   /** Diisi bila staf boleh "Simpan & Ajukan ke Notaris" dari halaman ini. */
   submitJobId?: string;
@@ -263,16 +267,37 @@ export function DeedForm({
   const [dirty, setDirty] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  // Peringatan sebelum meninggalkan halaman bila ada isian belum tersimpan.
+  const base = useRef(savedAt);
+  const latest = useRef(data);
+  latest.current = data;
+  const [conflict, setConflict] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  // Peringatan sebelum meninggalkan halaman bila ada isian belum tersimpan (tutup tab maupun pindah menu).
   useEffect(() => {
     if (!dirty) return;
+    document.documentElement.dataset[DRAFT_DIRTY] = "1";
+    const leave = (e: MouseEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]");
+      if (!a || a.getAttribute("target") === "_blank" || !/^\/(?!api\/)/.test(a.getAttribute("href") ?? "")) return;
+      if (!window.confirm(tp("Isian draft belum disimpan. Tinggalkan halaman ini?"))) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener("click", leave, true);
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    return () => {
+      delete document.documentElement.dataset[DRAFT_DIRTY];
+      document.removeEventListener("click", leave, true);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [dirty, tp]);
 
   const set = (key: string, v: unknown) => {
     setData((d) => ({ ...d, [key]: v }));
@@ -281,9 +306,13 @@ export function DeedForm({
 
   const save = (then?: () => void) =>
     startTransition(async () => {
-      const res = await saveDeedDraft(draftId, JSON.stringify(data));
+      const res = await saveDeedDraft(draftId, JSON.stringify(data), base.current);
+      setConflict(!!res.conflict);
+      setFailed(!res.ok);
       if (res.ok) {
-        setDirty(false);
+        base.current = res.savedAt!;
+        // Yang diketik selagi menyimpan tetap dihitung belum tersimpan.
+        setDirty(latest.current !== data);
         const time = new Date(res.savedAt!).toLocaleTimeString("id-ID");
         setStatus(
           res.warning
@@ -291,7 +320,7 @@ export function DeedForm({
             : `Tersimpan ${time}${res.vaultFiles ? ` · ${labels.minuta} & ${labels.salinan} masuk Document Vault` : ""}`
         );
         then?.();
-      } else setStatus(res.error ?? "Gagal menyimpan.");
+      } else setStatus(res.error ?? tp("Gagal menyimpan."));
     });
 
   const saveAndSubmit = () => {
@@ -370,7 +399,14 @@ export function DeedForm({
             <Download className="h-4 w-4" /> {tp("Unduh")} {labels["lembar-salinan"]}<span className="hidden sm:inline"> {tp("(.docx)")}</span>
           </button>
         )}
-        <span className="col-span-2 text-center text-xs text-muted-foreground sm:text-left">{dirty ? tp("Ada perubahan belum disimpan") : status}</span>
+        <span role="status" className={`col-span-2 text-center text-xs sm:text-left ${dirty && status && failed ? "text-status-overdue" : "text-muted-foreground"}`}>
+          {dirty && !failed ? tp("Ada perubahan belum disimpan") : status}
+          {conflict && (
+            <button type="button" onClick={() => window.location.reload()} className="ml-2 font-medium text-primary hover:underline">
+              {tp("Muat isi terbaru")}
+            </button>
+          )}
+        </span>
       </div>
     </div>
   );

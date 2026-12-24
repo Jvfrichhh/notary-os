@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/ui/FilterForm";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
@@ -31,7 +32,8 @@ export default async function ArchivePage(props: Async<ArchivePageProps>) {
 
   const tab: Tab = TABS.some((t) => t.key === searchParams.tab) ? (searchParams.tab as Tab) : "minuta";
   const q = searchParams.q?.trim();
-  const year = searchParams.year ? parseInt(searchParams.year, 10) : undefined;
+  const y = Number(searchParams.year);
+  const year = Number.isInteger(y) && y >= 1945 && y <= 2200 ? y : undefined;
 
   const deedFilter = {
     ...(q
@@ -125,7 +127,7 @@ export default async function ArchivePage(props: Async<ArchivePageProps>) {
         ))}
       </div>
 
-      <form className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <FilterForm className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <input type="hidden" name="tab" value={tab} />
         <input
           type="text"
@@ -144,7 +146,7 @@ export default async function ArchivePage(props: Async<ArchivePageProps>) {
         <button type="submit" className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">
           {tp("Filter")}
         </button>
-      </form>
+      </FilterForm>
 
       {rows.length === 0 ? (
         <Card>

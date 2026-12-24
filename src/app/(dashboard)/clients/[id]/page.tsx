@@ -90,7 +90,8 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
     include: {
       jobs: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" }, take: 10, include: { pic: true } },
       documents: { where: { status: { not: "TRASHED" } }, orderBy: { uploadedAt: "desc" }, take: 5 },
-      accounts: { orderBy: { createdAt: "asc" } }
+      accounts: { orderBy: { createdAt: "asc" } },
+      _count: { select: { jobs: { where: { recordStatus: { not: "TRASHED" } } }, documents: { where: { status: { not: "TRASHED" } } } } }
     }
   });
 
@@ -372,6 +373,11 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
               ))}
             </div>
           )}
+          {client._count.jobs > client.jobs.length && (
+            <Link href={`/jobs?q=${encodeURIComponent(client.fullName)}`} className="mt-2 inline-block text-xs font-medium text-primary hover:underline">
+              {tp("Lihat semua ({0})", [client._count.jobs])}
+            </Link>
+          )}
         </Card>
       </div>
 
@@ -435,6 +441,11 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
                 </Link>
               ))}
             </div>
+          )}
+          {client._count.documents > client.documents.length && (
+            <Link href={`/documents?clientId=${client.id}`} className="mt-2 inline-block text-xs font-medium text-primary hover:underline">
+              {tp("Lihat semua ({0})", [client._count.documents])}
+            </Link>
           )}
         </Card>
       )}

@@ -31,6 +31,21 @@ interface CalendarPageProps {
   searchParams: { year?: string; month?: string }; // month: 1-12
 }
 
+type DayEvent = { type: "deadline" | "appointment"; label: string; href?: string; tone?: DeadlineTone };
+
+function EventChip({ e }: { e: DayEvent }) {
+  const cls = cn("block truncate rounded px-1 py-0.5 text-[10px] font-medium", e.type === "deadline" ? TONE_CHIP_CLASS[e.tone ?? "on-track"] : "bg-primary/10 text-primary");
+  return e.href ? (
+    <Link href={e.href} className={cls} title={e.label}>
+      {e.label}
+    </Link>
+  ) : (
+    <p className={cls} title={e.label}>
+      {e.label}
+    </p>
+  );
+}
+
 export default async function CalendarPage(props: Async<CalendarPageProps>) {
   const { tp } = await getT();
   const { searchParams } = await unwrapProps(props);
@@ -43,31 +58,61 @@ export default async function CalendarPage(props: Async<CalendarPageProps>) {
   const todayMonth = jakartaToday.getUTCMonth();
   const todayDate = jakartaToday.getUTCDate();
 
-  const year = searchParams.year ? parseInt(searchParams.year, 10) : todayYear;
-  const month = searchParams.month ? parseInt(searchParams.month, 10) - 1 : todayMonth; // 0-indexed
+  const y = Number(searchParams.year);
+  const m = Number(searchParams.month);
+  const valid = Number.isInteger(y) && y >= 1945 && y <= 2200 && Number.isInteger(m) && m >= 1 && m <= 12;
+  const year = valid ? y : todayYear;
+  const month = valid ? m - 1 : todayMonth; // 0-indexed
 
   // UTC eksplisit (bukan local Date(y,m,1)) supaya konsisten dengan deadline
   // yang disimpan UTC-midnight, independen dari timezone server.
   const monthStart = new Date(Date.UTC(year, month, 1));
   const monthEnd = new Date(Date.UTC(year, month + 1, 0, 23, 59, 59, 999));
 
-  const [jobs, appointments] = await Promise.all([
+  const [jobs, appointments, tasks, holidays] = await Promise.all([
     prisma.job.findMany({
       where: {
         deadline: { gte: monthStart, lte: monthEnd },
-        recordStatus: "ACTIVE"
+        recordStatus: "ACTIVE",
+        status: { not: "CANCELLED" }
       },
-      include: { client: true }
+      select: { id: true, jobNumber: true, status: true, deadline: true, client: { select: { fullName: true } } }
     }),
     prisma.appointment.findMany({
       where: { date: { gte: monthStart, lte: monthEnd }, recordStatus: "ACTIVE" },
-      include: { client: true, job: true }
-    })
+      orderBy: { time: "asc" },
+      select: { jobId: true, title: true, date: true, time: true }
+    }),
+    // Tugas bertenggat, termasuk kewajiban hukum setelah akta.
+    prisma.jobTask.findMany({
+      where: { status: { not: "DONE" }, dueDate: { gte: monthStart, lte: monthEnd }, job: { recordStatus: "ACTIVE", status: { not: "CANCELLED" } } },
+      select: { title: true, dueDate: true, job: { select: { id: true, jobNumber: true } } }
+    }),
+    prisma.holiday.findMany({ where: { date: { gte: monthStart, lte: monthEnd } }, select: { date: true, name: true } })
   ]);
 
   // Map tanggal (1-31) -> events
-  type DayEvent = { type: "deadline" | "appointment"; label: string; href?: string; tone?: DeadlineTone };
+  const holidayByDay = new Map(holidays.map((h) => [h.date.getUTCDate(), h.name]));
   const eventsByDay = new Map<number, DayEvent[]>();
+
+  for (const appt of appointments) {
+    const day = new Date(appt.date).getUTCDate();
+    const list = eventsByDay.get(day) ?? [];
+    list.push({
+      type: "appointment",
+      label: `${appt.title}${appt.time ? ` (${appt.time})` : ""}`,
+      href: appt.jobId ? `/jobs/${appt.jobId}` : undefined
+    });
+    eventsByDay.set(day, list);
+  }
+
+  for (const t of tasks) {
+    const day = t.dueDate!.getUTCDate();
+    eventsByDay.set(day, [
+      ...(eventsByDay.get(day) ?? []),
+      { type: "deadline", label: `${t.title} (${t.job.jobNumber})`, href: `/jobs/${t.job.id}`, tone: classifyDeadline(t.dueDate, "IN_PROGRESS") }
+    ]);
+  }
 
   for (const job of jobs) {
     if (!job.deadline) continue;
@@ -82,17 +127,6 @@ export default async function CalendarPage(props: Async<CalendarPageProps>) {
       // Konsisten dengan halaman Deadlines: warna chip ikut urgensi asli
       // (overdue/due today/due soon/on track), bukan selalu merah.
       tone: classifyDeadline(job.deadline, job.status)
-    });
-    eventsByDay.set(day, list);
-  }
-
-  for (const appt of appointments) {
-    const day = new Date(appt.date).getUTCDate();
-    const list = eventsByDay.get(day) ?? [];
-    list.push({
-      type: "appointment",
-      label: `${appt.title}${appt.time ? ` (${appt.time})` : ""}`,
-      href: appt.jobId ? `/jobs/${appt.jobId}` : undefined
     });
     eventsByDay.set(day, list);
   }
@@ -117,24 +151,31 @@ export default async function CalendarPage(props: Async<CalendarPageProps>) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-foreground">{tp("Kalender")}</h1>
-          <p className="text-sm text-muted-foreground">{tp("Tenggat pekerjaan dan janji temu dalam sebulan")}</p>
+          <p className="text-sm text-muted-foreground">{tp("Tenggat pekerjaan, tugas, jadwal, dan hari libur dalam sebulan")}</p>
         </div>
         <div className="flex items-center gap-2">
           <Link
             href={`/calendar?year=${prevMonth.year}&month=${prevMonth.month}`}
+            aria-label={tp("Bulan sebelumnya")}
             className="rounded-md border border-border p-2 text-muted-foreground hover:bg-muted"
           >
             <ChevronLeft className="h-4 w-4" />
           </Link>
           <span className="w-36 text-center text-sm font-medium text-foreground">
-            {MONTH_NAMES[month]} {year}
+            {tp(MONTH_NAMES[month]!)} {year}
           </span>
           <Link
             href={`/calendar?year=${nextMonth.year}&month=${nextMonth.month}`}
+            aria-label={tp("Bulan berikutnya")}
             className="rounded-md border border-border p-2 text-muted-foreground hover:bg-muted"
           >
             <ChevronRight className="h-4 w-4" />
           </Link>
+          {!isCurrentMonth && (
+            <Link href="/calendar" className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+              {tp("Hari ini")}
+            </Link>
+          )}
         </div>
       </div>
 
@@ -145,7 +186,7 @@ export default async function CalendarPage(props: Async<CalendarPageProps>) {
         <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold uppercase text-muted-foreground">
           {DAY_NAMES.map((d) => (
             <div key={d} className="py-2">
-              {d}
+              {tp(d)}
             </div>
           ))}
         </div>
@@ -167,37 +208,30 @@ export default async function CalendarPage(props: Async<CalendarPageProps>) {
                     <span
                       className={cn(
                         "inline-flex h-5 w-5 items-center justify-center rounded-full text-xs",
-                        isToday ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground"
+                        isToday ? "bg-primary font-semibold text-primary-foreground" : holidayByDay.has(day) || idx % 7 === 0 ? "font-semibold text-status-overdue" : "text-muted-foreground"
                       )}
                     >
                       {day}
                     </span>
+                    {holidayByDay.has(day) && (
+                      <span className="ml-1 align-middle text-[10px] leading-tight text-status-overdue">{holidayByDay.get(day)}</span>
+                    )}
                     <div className="mt-1 space-y-0.5">
-                      {events.slice(0, 3).map((e, i) =>
-                        e.href ? (
-                          <Link
-                            key={i}
-                            href={e.href}
-                            className={cn(
-                              "block truncate rounded px-1 py-0.5 text-[10px] font-medium",
-                              e.type === "deadline" ? TONE_CHIP_CLASS[e.tone ?? "on-track"] : "bg-primary/10 text-primary"
-                            )}
-                            title={e.label}
-                          >
-                            {e.label}
-                          </Link>
-                        ) : (
-                          <p
-                            key={i}
-                            className="truncate rounded bg-primary/10 px-1 py-0.5 text-[10px] font-medium text-primary"
-                            title={e.label}
-                          >
-                            {e.label}
-                          </p>
-                        )
-                      )}
+                      {events.slice(0, 3).map((e, i) => (
+                        <EventChip key={i} e={e} />
+                      ))}
                       {events.length > 3 && (
-                        <p className="text-[10px] text-muted-foreground">+{events.length - 3} {tp("lagi")}</p>
+                        <details className="group">
+                          <summary className="cursor-pointer list-none rounded px-1 py-0.5 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+                            <span className="group-open:hidden">+{events.length - 3} {tp("lagi")}</span>
+                            <span className="hidden group-open:inline">{tp("Tutup")}</span>
+                          </summary>
+                          <div className="mt-0.5 space-y-0.5">
+                            {events.slice(3).map((e, i) => (
+                              <EventChip key={i} e={e} />
+                            ))}
+                          </div>
+                        </details>
                       )}
                     </div>
                   </>
@@ -211,7 +245,7 @@ export default async function CalendarPage(props: Async<CalendarPageProps>) {
       </Card>
 
       <p className="text-xs text-muted-foreground">
-        {tp("Tenggat pekerjaan: 🔴 terlambat · 🟠 jatuh tempo hari ini · 🟡 segera jatuh tempo · 🟢 sesuai jadwal. 🔵 Janji temu. Klik untuk buka detail terkait.")}
+        {tp("Tenggat pekerjaan dan tugas: 🔴 terlambat · 🟠 jatuh tempo hari ini · 🟡 segera jatuh tempo · 🟢 sesuai jadwal. 🔵 Janji temu. Klik untuk buka detail terkait.")}
       </p>
     </div>
   );

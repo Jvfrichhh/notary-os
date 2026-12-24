@@ -1,3 +1,6 @@
+import type { Prisma } from "@prisma/client";
+import { Pager } from "@/components/ui/Pager";
+import { FilterForm } from "@/components/ui/FilterForm";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
@@ -11,8 +14,10 @@ import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
+const PAGE_SIZE = 50;
+
 interface PageProps {
-  searchParams: { q?: string; status?: string; recordStatus?: string };
+  searchParams: { q?: string; status?: string; recordStatus?: string; page?: string };
 }
 
 export default async function PaymentsPage(props: Async<PageProps>) {
@@ -24,24 +29,33 @@ export default async function PaymentsPage(props: Async<PageProps>) {
   const q = searchParams.q?.trim() ?? "";
   const recordStatus = searchParams.recordStatus === "ARCHIVED" ? "ARCHIVED" : "ACTIVE";
 
+  const status = (["UNPAID", "PARTIALLY_PAID", "PAID", "REFUNDED"] as const).find((x) => x === searchParams.status);
+  const where = {
+    recordStatus,
+    ...(status ? { status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { client: { fullName: { contains: q, mode: "insensitive" } } },
+            { paymentMethod: { contains: q, mode: "insensitive" } },
+            { job: { jobNumber: { contains: q, mode: "insensitive" } } },
+            { invoiceNumber: { contains: q, mode: "insensitive" } }
+          ]
+        }
+      : {})
+  } satisfies Prisma.PaymentWhereInput;
+  const total = await prisma.payment.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(totalPages, Math.max(1, Math.floor(Number(searchParams.page)) || 1));
+  const pageHref = (n: number) =>
+    `/payments?${new URLSearchParams({ ...(q ? { q } : {}), ...(status ? { status } : {}), ...(recordStatus === "ARCHIVED" ? { recordStatus } : {}), ...(n > 1 ? { page: String(n) } : {}) })}`;
+
   const payments = await prisma.payment.findMany({
-    where: {
-      recordStatus,
-      ...(searchParams.status ? { status: searchParams.status as "UNPAID" | "PARTIALLY_PAID" | "PAID" | "REFUNDED" } : {}),
-      ...(q
-        ? {
-            OR: [
-              { client: { fullName: { contains: q, mode: "insensitive" } } },
-              { paymentMethod: { contains: q, mode: "insensitive" } },
-              { job: { jobNumber: { contains: q, mode: "insensitive" } } },
-              { invoiceNumber: { contains: q, mode: "insensitive" } }
-            ]
-          }
-        : {})
-    },
+    where,
     include: { client: true, job: true },
     orderBy: { createdAt: "desc" },
-    take: 100
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE
   });
 
   const piutang = await prisma.payment.aggregate({
@@ -76,7 +90,7 @@ export default async function PaymentsPage(props: Async<PageProps>) {
 
       <Card className="!p-0">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <form className="flex w-full flex-wrap gap-2 sm:max-w-xl">
+          <FilterForm className="flex w-full flex-wrap gap-2 sm:max-w-xl">
             <input
               type="text"
               name="q"
@@ -92,7 +106,7 @@ export default async function PaymentsPage(props: Async<PageProps>) {
               <option value="REFUNDED">{tp("Refund")}</option>
             </select>
             {recordStatus === "ARCHIVED" && <input type="hidden" name="recordStatus" value="ARCHIVED" />}
-          </form>
+          </FilterForm>
 
           <div className="flex gap-1 rounded-md bg-muted p-1 text-sm">
             <Link
@@ -189,6 +203,14 @@ export default async function PaymentsPage(props: Async<PageProps>) {
             </table>
           </div>
         )}
+        <Pager
+          page={page}
+          totalPages={totalPages}
+          summary={`${tp("Halaman")} ${page} ${tp("dari")} ${totalPages} (${total} ${tp("data")})`}
+          prevLabel={tp("Sebelumnya")}
+          nextLabel={tp("Berikutnya")}
+          hrefFor={pageHref}
+        />
       </Card>
     </div>
   );

@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/ui/FilterForm";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
@@ -111,9 +112,9 @@ export default async function ProtesPage(props: Async<{ searchParams?: { q?: str
       </div>
 
       <Card className="!p-0">
-        <form className="border-b border-border p-4">
+        <FilterForm className="border-b border-border p-4">
           <input type="text" name="q" defaultValue={q} placeholder={t("records.protes.search")} className={`${field} sm:max-w-md`} />
-        </form>
+        </FilterForm>
         {records.length === 0 ? (
           <div className="p-6">
             <EmptyState title={q ? t("records.common.noMatch") : t("records.protes.empty")} />

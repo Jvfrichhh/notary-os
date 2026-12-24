@@ -34,6 +34,8 @@ const ERR: Record<string, string> = {
   reason: "Tulis alasan pembatalan kuitansi.",
   refundAmount: "Isi jumlah yang dikembalikan.",
   refundOver: "Jumlah pengembalian melebihi uang yang sudah diterima.",
+  refundDate: "Tanggal pengembalian belum terjadi.",
+  voidRefunded: "Uang dari kuitansi ini sudah dikembalikan ke klien, jadi kuitansinya tidak bisa dibatalkan.",
   refundReason: "Tulis alasan pengembalian dana."
 };
 

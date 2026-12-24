@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/session";
 import { createJobWithTemplate } from "@/lib/jobCreation";
 import { firstActiveNotaryId } from "@/lib/jobDefaults";
 import { isNotary } from "@/lib/trash";
-import { fromDateInput } from "@/lib/format";
+import { fromDateInput, getJakartaToday } from "@/lib/format";
 import { createPortalAccountForNewClient } from "@/lib/portalAccounts";
 import { createInvoiceForJob, parseMoney } from "@/lib/billing";
 import { normalizeClientName } from "@/lib/clientNames";
@@ -28,6 +28,13 @@ const clientSchema = z.object({
   occupation: z.string().max(60, "Maksimal 60 karakter").optional().or(z.literal("")),
   notes: z.string().optional().or(z.literal(""))
 });
+
+/** "3271 0104 0385 0001" -> "3271010403850001"; nomor paspor (ada huruf) dibiarkan apa adanya. */
+function cleanNik(v: FormDataEntryValue | null): string {
+  const raw = String(v ?? "").trim();
+  const angka = raw.replace(/[\s.-]/g, "");
+  return /^\d+$/.test(angka) ? angka : raw;
+}
 
 const MARITAL = ["Belum Kawin", "Kawin", "Cerai Hidup", "Cerai Mati"];
 
@@ -165,7 +172,7 @@ export async function createClient(_prevState: ClientFormState, formData: FormDa
   const parsed = clientSchema.safeParse({
     fullName: formData.get("fullName"),
     clientType: formData.get("clientType") || undefined,
-    nik: formData.get("nik") || "",
+    nik: cleanNik(formData.get("nik")),
     phone: formData.get("phone") || "",
     email: formData.get("email") || "",
     address: formData.get("address") || "",
@@ -182,7 +189,7 @@ export async function createClient(_prevState: ClientFormState, formData: FormDa
   const lahirSalah = birthDateError(formData);
   if (lahirSalah) return { errors: { birthDate: [lahirSalah] } };
   // NIK 16 angka; paspor (WNA) memuat huruf dan tidak diperiksa panjangnya.
-  const nikAngka = String(formData.get("nik") ?? "").replace(/[\s.-]/g, "");
+  const nikAngka = cleanNik(formData.get("nik"));
   if (nikAngka && /^\d+$/.test(nikAngka) && nikAngka.length !== 16) return { errors: { nik: [`NIK harus 16 angka (sekarang ${nikAngka.length}).`] } };
 
   // Bagian "Langsung buat job": divalidasi SEBELUM klien disimpan supaya
@@ -353,7 +360,7 @@ export async function updateClient(
   const parsed = clientSchema.safeParse({
     fullName: formData.get("fullName"),
     clientType: formData.get("clientType") || undefined,
-    nik: formData.get("nik") || "",
+    nik: cleanNik(formData.get("nik")),
     phone: formData.get("phone") || "",
     email: formData.get("email") || "",
     address: formData.get("address") || "",
@@ -370,7 +377,7 @@ export async function updateClient(
   const lahirSalah = birthDateError(formData);
   if (lahirSalah) return { errors: { birthDate: [lahirSalah] } };
   // NIK 16 angka; paspor (WNA) memuat huruf dan tidak diperiksa panjangnya.
-  const nikAngka = String(formData.get("nik") ?? "").replace(/[\s.-]/g, "");
+  const nikAngka = cleanNik(formData.get("nik"));
   if (nikAngka && /^\d+$/.test(nikAngka) && nikAngka.length !== 16) return { errors: { nik: [`NIK harus 16 angka (sekarang ${nikAngka.length}).`] } };
 
   const before = await prisma.client.findUnique({ where: { id: clientId } });
@@ -498,11 +505,12 @@ export async function recordPpatkReport(clientId: string, formData: FormData) {
   const kind = String(formData.get("kind") ?? "") === "LAINNYA" ? "LAINNYA" : "LTKM";
   const date = String(formData.get("reportedAt") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim().slice(0, 1000);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || notes.length < 5) redirect(`/clients/${clientId}?ppatk=invalid#ppatk`);
+  const reportedAt = fromDateInput(date);
+  if (!reportedAt || reportedAt > getJakartaToday() || notes.length < 5) redirect(`/clients/${clientId}?ppatk=invalid#ppatk`);
   const client = await prisma.client.findUnique({ where: { id: clientId }, select: { id: true } });
   if (!client) redirect("/clients");
   const row = await prisma.ppatkReport.create({
-    data: { clientId, kind, reportedAt: new Date(`${date}T00:00:00.000Z`), reference: String(formData.get("reference") ?? "").trim().slice(0, 120) || null, notes, createdById: user.id }
+    data: { clientId, kind, reportedAt, reference: String(formData.get("reference") ?? "").trim().slice(0, 120) || null, notes, createdById: user.id }
   });
   // Isi catatan tidak ditulis ke log audit umum; cukup jejak bahwa pelaporan dicatat.
   await writeAuditLog({ userId: user.id, action: "ppatk_report_recorded", entityType: "Client", entityId: clientId, newValue: { reportId: row.id, kind } });

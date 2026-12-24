@@ -84,7 +84,8 @@ export async function createPayment(_prevState: PaymentFormState, formData: Form
   const totalAmount = rincian.total > 0 ? rincian.total : toDecimalInput(data.totalAmount);
   const paidAmount = toDecimalInput(data.paidAmount);
   const downPayment = toDecimalInput(data.downPayment);
-  if (totalAmount > 0 && paidAmount > totalAmount) return { errors: { paidAmount: ["Sudah dibayar melebihi total tagihan."] } };
+  if (totalAmount <= 0) return { errors: { totalAmount: ["Isi total tagihan."] } };
+  if (paidAmount > totalAmount) return { errors: { paidAmount: ["Sudah dibayar melebihi total tagihan."] } };
   // remainingAmount SELALU dihitung server-side dari totalAmount - paidAmount,
   // tidak dipercaya dari input mentah -- supaya tidak ada data payment yang
   // tidak konsisten.
@@ -158,6 +159,7 @@ export async function updatePayment(id: string, _prevState: PaymentFormState, fo
   const hasReceipts = (await prisma.paymentReceipt.count({ where: { paymentId: id } })) > 0;
   const paidAmount = hasReceipts ? Number(before.paidAmount) : toDecimalInput(data.paidAmount);
   const downPayment = hasReceipts ? Number(before.downPayment) : toDecimalInput(data.downPayment);
+  if (totalAmount <= 0) return { errors: { totalAmount: ["Isi total tagihan."] } };
   if (totalAmount < paidAmount) return { errors: { totalAmount: ["Total tagihan tidak boleh lebih kecil dari yang sudah dibayar."] } };
   const remainingAmount = Math.max(totalAmount - paidAmount, 0);
   const status = derivePaymentStatus(totalAmount, paidAmount, data.status);
@@ -171,7 +173,7 @@ export async function updatePayment(id: string, _prevState: PaymentFormState, fo
       paidAmount,
       remainingAmount,
       status,
-      paymentDate: data.paymentDate ? new Date(data.paymentDate) : null,
+      paymentDate: hasReceipts ? before.paymentDate : fromDateInput(data.paymentDate ?? ""),
       paymentMethod: toNullable(data.paymentMethod ?? ""),
       notes: toNullable(data.notes ?? "")
     }
@@ -230,11 +232,18 @@ export async function recordPayment(paymentId: string, _prev: PopupFormState, fo
   });
   if (!payment) redirect("/payments");
   if (!Number.isFinite(amount) || amount <= 0) return { error: "Isi jumlah pembayaran." };
+  if (paidAt > getJakartaToday()) return { error: "Tanggal bayar belum terjadi." };
   // Tidak boleh melebihi sisa tagihan (termasuk bila sudah lunas).
   if (Number(payment.totalAmount) > 0 && amount > Number(payment.remainingAmount)) return { error: "Jumlah melebihi sisa tagihan. Ubah total tagihan dulu bila memang ada biaya tambahan." };
 
   await ensureInvoiceNumber(paymentId);
-  const receipt = await recordReceipt({ paymentId, amount, paidAt, method, note, userId: user.id });
+  let receipt: Awaited<ReturnType<typeof recordReceipt>>;
+  try {
+    receipt = await recordReceipt({ paymentId, amount, paidAt, method, note, userId: user.id });
+  } catch (err) {
+    if (err instanceof Error && err.message === "RECEIPT_OVER") return { error: "Jumlah melebihi sisa tagihan. Mungkin orang lain baru saja mencatat pembayaran; muat ulang halaman." };
+    throw err;
+  }
   await writeAuditLog({
     userId: user.id,
     action: "payment_received",
@@ -255,7 +264,12 @@ export async function cancelReceipt(receiptId: string, formData: FormData) {
   const r = await prisma.paymentReceipt.findUnique({ where: { id: receiptId }, select: { paymentId: true, receiptNumber: true, payment: { select: { jobId: true } } } });
   if (!r) redirect("/payments");
   if (reason.length < 3) redirect(`/payments/${r.paymentId}?err=reason`);
-  await voidReceipt(receiptId, reason);
+  try {
+    await voidReceipt(receiptId, reason);
+  } catch (err) {
+    if (err instanceof Error && err.message === "VOID_REFUNDED") redirect(`/payments/${r.paymentId}?err=voidRefunded`);
+    throw err;
+  }
   await writeAuditLog({ userId: user.id, action: "receipt_voided", entityType: "PaymentReceipt", entityId: receiptId, newValue: { receiptNumber: r.receiptNumber, reason } });
   revalidatePath("/payments");
   if (r.payment.jobId) revalidatePath(`/jobs/${r.payment.jobId}`);
@@ -274,6 +288,7 @@ export async function refundPayment(paymentId: string, formData: FormData) {
   if (!Number.isFinite(amount) || amount <= 0) redirect(`/payments/${paymentId}?err=refundAmount`);
   if (amount > Number(payment.paidAmount)) redirect(`/payments/${paymentId}?err=refundOver`);
   if (reason.length < 3) redirect(`/payments/${paymentId}?err=refundReason`);
+  if (refundedAt > getJakartaToday()) redirect(`/payments/${paymentId}?err=refundDate`);
   let refundNumber: string;
   try {
     refundNumber = (await recordRefund({ paymentId, amount, refundedAt, method: toNullable(formData.get("method")), reason, userId: user.id })).refundNumber;

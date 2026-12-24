@@ -67,7 +67,7 @@ export default async function PortalDashboardPage(props: Async<{ searchParams: {
         {cards.map((c) => (
           <Card key={c.label} className={`!p-3 sm:!p-5 ${c.highlight ? "border-status-due-today/50" : ""}`}>
             <p className="text-xl font-semibold text-foreground sm:text-2xl">{c.value}</p>
-            <p className="mt-1 text-[11px] leading-tight text-muted-foreground sm:text-xs">{c.label}</p>
+            <p className="mt-1 text-[11px] leading-tight text-muted-foreground sm:text-xs">{tp(c.label)}</p>
           </Card>
         ))}
       </div>

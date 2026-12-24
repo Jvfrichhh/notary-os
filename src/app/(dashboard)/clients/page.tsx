@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/ui/FilterForm";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -82,7 +83,7 @@ export default async function ClientsPage(props: Async<ClientsPageProps>) {
 
       <Card className="!p-0">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <form className="relative w-full sm:max-w-xs">
+          <FilterForm className="relative w-full sm:max-w-xs">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
@@ -92,7 +93,7 @@ export default async function ClientsPage(props: Async<ClientsPageProps>) {
               className="w-full rounded-md border border-border bg-background py-2 pl-8 pr-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
             {statusFilter === "ARCHIVED" && <input type="hidden" name="status" value="ARCHIVED" />}
-          </form>
+          </FilterForm>
 
           <div className="flex gap-1 rounded-md bg-muted p-1 text-sm">
             <Link

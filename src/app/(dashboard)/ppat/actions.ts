@@ -90,6 +90,7 @@ export async function updatePpatDeed(id: string, _prev: PopupFormState, formData
   if (!before) redirect("/ppat");
   // Nomor & tahun tetap; tanggal boleh dikoreksi dalam tahun yang sama.
   if (data.deedDate.getUTCFullYear() !== before.year) return { error: "Tanggal harus pada tahun yang sama dengan nomor akta." };
+  if (before.submittedToBpnAt && data.deedDate > before.submittedToBpnAt) return { error: `Akta ini sudah disampaikan ke Kantor Pertanahan pada ${formatDate(before.submittedToBpnAt)}; tanggal akta tidak boleh setelahnya.` };
   const after = await prisma.ppatDeed.update({ where: { id }, data });
   await syncPpatDutyTask(after);
   await writeAuditLog({ userId: user.id, action: "ppat_deed_updated", entityType: "PpatDeed", entityId: id, previousValue: before, newValue: data });

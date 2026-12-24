@@ -13,9 +13,12 @@ export const dynamic = "force-dynamic";
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
-function bucketByMonth(dates: Date[]): number[] {
+const WIB = 7 * 3600000;
+
+/** `wib`: kolom waktu sungguhan (createdAt) dihitung menurut waktu kantor; kolom tanggal-saja tidak. */
+function bucketByMonth(dates: Date[], wib = false): number[] {
   const buckets = new Array(12).fill(0);
-  for (const d of dates) buckets[new Date(d).getUTCMonth()]++;
+  for (const d of dates) buckets[new Date(d.getTime() + (wib ? WIB : 0)).getUTCMonth()]++;
   return buckets;
 }
 
@@ -71,12 +74,16 @@ export default async function ReportsPage(props: Async<PageProps>) {
 
   const jakartaToday = getJakartaToday();
   const todayYear = jakartaToday.getUTCFullYear();
-  const year = Number(searchParams.year) || todayYear;
+  const y = Number(searchParams.year);
+  const year = Number.isInteger(y) && y >= 2000 && y <= todayYear + 1 ? y : todayYear;
   const yearStart = new Date(Date.UTC(year, 0, 1));
   const yearEnd = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+  // Untuk createdAt: tahun menurut waktu kantor (1 Jan 00.00 WIB = 31 Des 17.00 UTC).
+  const masuk = { gte: new Date(yearStart.getTime() - WIB), lte: new Date(yearEnd.getTime() - WIB) };
   const yearOptions = Array.from({ length: 5 }, (_, i) => todayYear - i);
   const prevStart = new Date(Date.UTC(year - 1, 0, 1));
   const prevEnd = new Date(Date.UTC(year - 1, 11, 31, 23, 59, 59, 999));
+  const masukPrev = { gte: new Date(prevStart.getTime() - WIB), lte: new Date(prevEnd.getTime() - WIB) };
   // Tahun berjalan: bulan yang belum tiba tidak digambar (bukan nol).
   const lastMonth = year === todayYear ? jakartaToday.getUTCMonth() : year > todayYear ? -1 : 11;
 
@@ -96,10 +103,12 @@ export default async function ReportsPage(props: Async<PageProps>) {
     jobsPrev,
     clientsPrev,
     deedsPrev,
-    completedPrev
+    completedPrev,
+    ppatThisYear,
+    ppatPrev
   ] = await Promise.all([
-    prisma.job.findMany({ where: { recordStatus: { not: "TRASHED" }, createdAt: { gte: yearStart, lte: yearEnd } }, select: { createdAt: true } }),
-    prisma.job.groupBy({ by: ["serviceTypeId"], _count: { _all: true }, where: { createdAt: { gte: yearStart, lte: yearEnd } } }),
+    prisma.job.findMany({ where: { recordStatus: { not: "TRASHED" }, createdAt: masuk }, select: { createdAt: true } }),
+    prisma.job.groupBy({ by: ["serviceTypeId"], _count: { _all: true }, where: { recordStatus: { not: "TRASHED" }, createdAt: masuk } }),
     prisma.job.count({ where: { recordStatus: { not: "TRASHED" }, status: "COMPLETED", completionDate: { gte: yearStart, lte: yearEnd } } }),
     // "Overdue" = deadline sebelum hari ini (Jakarta) -- samakan definisinya
     // dengan classifyDeadline yang dipakai di Dashboard/Deadlines/Calendar/Joblist,
@@ -112,23 +121,25 @@ export default async function ReportsPage(props: Async<PageProps>) {
       _count: { _all: true },
       where: { recordStatus: "ACTIVE", status: { notIn: ["COMPLETED", "CANCELLED"] } }
     }),
-    prisma.client.findMany({ where: { status: { not: "TRASHED" }, createdAt: { gte: yearStart, lte: yearEnd } }, select: { createdAt: true } }),
+    prisma.client.findMany({ where: { status: { not: "TRASHED" }, createdAt: masuk }, select: { createdAt: true } }),
     prisma.deed.findMany({ where: { recordStatus: { not: "TRASHED" }, deedDate: { gte: yearStart, lte: yearEnd } }, select: { deedDate: true } }),
     prisma.serviceType.findMany({ select: { id: true, name: true } }),
     prisma.user.findMany({ select: { id: true, name: true } }),
-    prisma.job.count({ where: { recordStatus: { not: "TRASHED" }, createdAt: { gte: prevStart, lte: prevEnd } } }),
-    prisma.client.count({ where: { status: { not: "TRASHED" }, createdAt: { gte: prevStart, lte: prevEnd } } }),
-    prisma.deed.count({ where: { deedDate: { gte: prevStart, lte: prevEnd } } }),
-    prisma.job.count({ where: { recordStatus: { not: "TRASHED" }, status: "COMPLETED", completionDate: { gte: prevStart, lte: prevEnd } } })
+    prisma.job.count({ where: { recordStatus: { not: "TRASHED" }, createdAt: masukPrev } }),
+    prisma.client.count({ where: { status: { not: "TRASHED" }, createdAt: masukPrev } }),
+    prisma.deed.count({ where: { recordStatus: { not: "TRASHED" }, deedDate: { gte: prevStart, lte: prevEnd } } }),
+    prisma.job.count({ where: { recordStatus: { not: "TRASHED" }, status: "COMPLETED", completionDate: { gte: prevStart, lte: prevEnd } } }),
+    prisma.ppatDeed.findMany({ where: { recordStatus: { not: "TRASHED" }, deedDate: { gte: yearStart, lte: yearEnd } }, select: { deedDate: true } }),
+    prisma.ppatDeed.count({ where: { recordStatus: { not: "TRASHED" }, deedDate: { gte: prevStart, lte: prevEnd } } })
   ]);
   const upTo = (arr: number[]) => arr.map((v, i) => (i <= lastMonth ? v : null));
 
   const serviceTypeName = new Map(serviceTypes.map((s) => [s.id, s.name]));
   const userName = new Map(users.map((u) => [u.id, u.name]));
 
-  const jobsPerMonth = bucketByMonth(jobsThisYear.map((j) => j.createdAt));
-  const clientsPerMonth = bucketByMonth(clientsThisYear.map((c) => c.createdAt));
-  const deedsPerMonth = bucketByMonth(deedsThisYear.map((d) => d.deedDate));
+  const jobsPerMonth = bucketByMonth(jobsThisYear.map((j) => j.createdAt), true);
+  const clientsPerMonth = bucketByMonth(clientsThisYear.map((c) => c.createdAt), true);
+  const deedsPerMonth = bucketByMonth([...deedsThisYear, ...ppatThisYear].map((d) => d.deedDate));
 
   const jobsByService = jobsByServiceRaw
     .map((g) => ({ label: g.serviceTypeId ? serviceTypeName.get(g.serviceTypeId) ?? "Lainnya" : "Tanpa Jenis", value: g._count._all }))
@@ -146,29 +157,35 @@ export default async function ReportsPage(props: Async<PageProps>) {
 
   if (canViewFinance) {
     const agg = await prisma.payment.aggregate({
-      where: { recordStatus: "ACTIVE", createdAt: { gte: yearStart, lte: yearEnd } },
+      where: { recordStatus: "ACTIVE", createdAt: masuk },
       _sum: { totalAmount: true, paidAmount: true, remainingAmount: true }
     });
+    // Tagihan yang uangnya sudah dikembalikan bukan piutang.
+    const sisa = await prisma.payment.aggregate({ where: { recordStatus: "ACTIVE", status: { in: ["UNPAID", "PARTIALLY_PAID"] }, createdAt: masuk }, _sum: { remainingAmount: true } });
     paymentSummary = {
       totalInvoiced: Number(agg._sum.totalAmount ?? 0),
       totalPaid: Number(agg._sum.paidAmount ?? 0),
-      totalOutstanding: Number(agg._sum.remainingAmount ?? 0)
+      totalOutstanding: Number(sisa._sum.remainingAmount ?? 0)
     };
 
-    const [invoices, receipts] = await Promise.all([
+    const [invoices, receipts, refunds] = await Promise.all([
       prisma.payment.findMany({
-        where: { recordStatus: "ACTIVE", createdAt: { gte: yearStart, lte: yearEnd } },
+        where: { recordStatus: "ACTIVE", createdAt: masuk },
         select: { createdAt: true, totalAmount: true }
       }),
       prisma.paymentReceipt.findMany({
         where: { voidedAt: null, paidAt: { gte: yearStart, lte: yearEnd }, payment: { recordStatus: "ACTIVE" } },
         select: { paidAt: true, amount: true }
-      })
+      }),
+      prisma.paymentRefund.findMany({ where: { refundedAt: { gte: yearStart, lte: yearEnd } }, select: { refundedAt: true, amount: true, paymentId: true } })
     ]);
+    const aktif = new Set((await prisma.payment.findMany({ where: { id: { in: refunds.map((r) => r.paymentId) }, recordStatus: "ACTIVE" }, select: { id: true } })).map((p) => p.id));
     invoicedPerMonth = new Array(12).fill(0);
     receivedPerMonth = new Array(12).fill(0);
-    for (const p of invoices) invoicedPerMonth[p.createdAt.getUTCMonth()] += Number(p.totalAmount);
+    for (const p of invoices) invoicedPerMonth[new Date(p.createdAt.getTime() + WIB).getUTCMonth()] += Number(p.totalAmount);
     for (const r of receipts) receivedPerMonth[r.paidAt.getUTCMonth()] += Number(r.amount);
+    for (const r of refunds) if (aktif.has(r.paymentId)) receivedPerMonth[r.refundedAt.getUTCMonth()] -= Number(r.amount);
+    receivedPerMonth = receivedPerMonth.map((n) => Math.max(n, 0));
 
     const topOutstanding = await prisma.payment.findMany({
       where: { recordStatus: "ACTIVE", status: { in: ["UNPAID", "PARTIALLY_PAID"] } },
@@ -185,12 +202,13 @@ export default async function ReportsPage(props: Async<PageProps>) {
 
   const totalJobs = jobsThisYear.length;
   const totalClients = clientsThisYear.length;
-  const totalDeeds = deedsThisYear.length;
+  // Akta Notaris dan akta PPAT.
+  const totalDeeds = deedsThisYear.length + ppatThisYear.length;
   const kpis = [
     { label: "Pekerjaan masuk", value: totalJobs, prev: jobsPrev },
     { label: "Pekerjaan selesai", value: completedCount, prev: completedPrev },
     { label: "Klien baru", value: totalClients, prev: clientsPrev },
-    { label: "Akta dibuat", value: totalDeeds, prev: deedsPrev }
+    { label: "Akta dibuat", value: totalDeeds, prev: deedsPrev + ppatPrev }
   ];
 
   return (
@@ -236,7 +254,7 @@ export default async function ReportsPage(props: Async<PageProps>) {
             style={{ ["--d" as string]: `${i * 60}ms` }}
             className="surface press rise flex flex-col gap-2 p-4"
           >
-            <span className="text-[13px] font-semibold text-fg-3">{k.label}</span>
+            <span className="text-[13px] font-semibold text-fg-3">{tp(k.label)}</span>
             <span className="text-3xl font-extrabold leading-none tracking-tight text-foreground"><CountUp value={k.value} delay={i * 60} /></span>
             <Delta now={k.value} before={k.prev} year={year} />
           </div>
@@ -267,9 +285,9 @@ export default async function ReportsPage(props: Async<PageProps>) {
           ariaLabel={`Grafik garis pekerjaan masuk, klien baru, dan akta per bulan tahun ${year}`}
           labels={MONTH_LABELS}
           series={[
-            { name: "Pekerjaan masuk", color: "var(--series-green)", values: upTo(jobsPerMonth) },
-            { name: "Klien baru", color: "var(--series-orange)", values: upTo(clientsPerMonth) },
-            { name: "Akta", color: "var(--series-blue)", values: upTo(deedsPerMonth) }
+            { name: tp("Pekerjaan masuk"), color: "var(--series-green)", values: upTo(jobsPerMonth) },
+            { name: tp("Klien baru"), color: "var(--series-orange)", values: upTo(clientsPerMonth) },
+            { name: tp("Akta"), color: "var(--series-blue)", values: upTo(deedsPerMonth) }
           ]}
         />
       </Card>
@@ -320,8 +338,8 @@ export default async function ReportsPage(props: Async<PageProps>) {
               format="rupiah"
               height={240}
               series={[
-                { name: "Ditagihkan", color: "var(--series-blue)", values: upTo(invoicedPerMonth) },
-                { name: "Diterima", color: "var(--series-green)", values: upTo(receivedPerMonth) }
+                { name: tp("Ditagihkan"), color: "var(--series-blue)", values: upTo(invoicedPerMonth) },
+                { name: tp("Diterima"), color: "var(--series-green)", values: upTo(receivedPerMonth) }
               ]}
             />
           </Card>

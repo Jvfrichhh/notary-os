@@ -84,7 +84,7 @@ export default async function NotificationsPage(props: Async<PageProps>) {
                     {!n.isRead && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}
                     <div className="min-w-0 break-words">
                       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        {TYPE_LABEL[n.type] ?? n.type}
+                        {tp(TYPE_LABEL[n.type] ?? n.type)}
                       </p>
                       {href ? (
                         // Membuka notifikasi = otomatis ditandai dibaca, lalu diarahkan ke halamannya.

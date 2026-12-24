@@ -81,8 +81,10 @@ export async function createLegalisasi(_prevState: LegalisasiFormState, formData
         notes: toNullable(data.notes ?? "")
       }
     });
-  } catch {
-    return { formError: "Nomor Legalisasi sudah digunakan." };
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") return { errors: { number: ["Nomor Legalisasi sudah digunakan."] } };
+    console.error("[legalisasi] gagal menyimpan", err);
+    return { formError: "Gagal menyimpan. Periksa isian lalu coba lagi." };
   }
 
   await writeAuditLog({
@@ -135,8 +137,10 @@ export async function updateLegalisasi(id: string, _prevState: LegalisasiFormSta
         notes: toNullable(data.notes ?? "")
       }
     });
-  } catch {
-    return { formError: "Nomor Legalisasi sudah digunakan." };
+  } catch (err) {
+    if ((err as { code?: string }).code === "P2002") return { errors: { number: ["Nomor Legalisasi sudah digunakan."] } };
+    console.error("[legalisasi] gagal menyimpan", err);
+    return { formError: "Gagal menyimpan. Periksa isian lalu coba lagi." };
   }
 
   await writeAuditLog({

@@ -153,8 +153,8 @@ export function ServiceRecordForm({
           <label className="mb-1 block text-sm font-medium text-foreground">{tp("Status")}</label>
           <select name="status" defaultValue={initial?.status ?? "PROCESS"} className={fieldClass}>
             <option value="DRAFT">{tp("Draft")}</option>
-            <option value="PROCESS">{tp("Process")}</option>
-            <option value="DONE">{tp("Done")}</option>
+            <option value="PROCESS">{tp("Proses")}</option>
+            <option value="DONE">{tp("Selesai")}</option>
           </select>
         </div>
 

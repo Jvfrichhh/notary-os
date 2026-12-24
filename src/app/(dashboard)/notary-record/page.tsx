@@ -1,3 +1,4 @@
+import { FilterForm } from "@/components/ui/FilterForm";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { markMinutaBundled } from "@/app/(dashboard)/notary-record/actions";
@@ -5,7 +6,7 @@ import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { formatDate } from "@/lib/format";
+import { formatDate, fromDateInput } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { splitAppearers } from "@/lib/appearers";
 import type { Prisma } from "@prisma/client";
@@ -36,8 +37,9 @@ export default async function NotaryRecordPage(props: Async<PageProps>) {
 
   const tab: Tab = searchParams.tab === "klapper" ? "klapper" : searchParams.tab === "bundel" ? "bundel" : "repertorium";
   const q = searchParams.q?.trim();
-  const year = searchParams.year ? parseInt(searchParams.year, 10) : undefined;
-  const date = searchParams.date; // YYYY-MM-DD
+  const y = Number(searchParams.year);
+  const year = Number.isInteger(y) && y >= 1945 && y <= 2200 ? y : undefined;
+  const date = fromDateInput(searchParams.date ?? "") ? searchParams.date : undefined; // YYYY-MM-DD
 
   const where: Prisma.RepertoriumWhereInput = {
     recordStatus: "ACTIVE",
@@ -169,7 +171,7 @@ export default async function NotaryRecordPage(props: Async<PageProps>) {
         ))}
       </div>
 
-      <form className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <FilterForm className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <input type="hidden" name="tab" value={tab} />
         <input
           type="text"
@@ -194,7 +196,7 @@ export default async function NotaryRecordPage(props: Async<PageProps>) {
         <button type="submit" className="rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">
           {tp("Filter")}
         </button>
-      </form>
+      </FilterForm>
 
       {(tab === "klapper" ? klapperLetters.length : entries.length) === 0 ? (
         <Card>

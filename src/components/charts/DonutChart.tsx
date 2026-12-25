@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CountUp } from "@/components/motion/CountUp";
 
@@ -23,6 +24,7 @@ const STROKE = 22;
 const C = 2 * Math.PI * R;
 
 export function DonutChart({ slices, centerLabel }: { slices: DonutSlice[]; centerLabel: string }) {
+  const router = useRouter();
   const [active, setActive] = useState<number | null>(null);
   const total = slices.reduce((s, x) => s + x.value, 0);
   const shown = slices.map((s, i) => ({ ...s, i })).filter((s) => s.value > 0);
@@ -63,6 +65,7 @@ export function DonutChart({ slices, centerLabel }: { slices: DonutSlice[]; cent
                 strokeDashoffset={-a.offset}
                 transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
                 opacity={active === null || active === a.i ? 1 : 0.35}
+                onClick={() => a.href && router.push(a.href)}
                 className="donut-arc cursor-pointer transition-[stroke-width,opacity] duration-150"
                 onPointerEnter={() => setActive(a.i)}
                 onPointerLeave={() => setActive(null)}

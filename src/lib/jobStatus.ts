@@ -23,6 +23,12 @@ export const VALID_TRANSITIONS: Record<JobStatus, JobStatus[]> = {
   CANCELLED: []
 };
 
+/** Kolom tujuan saat kartu digeser: aturan yang sama dengan updateJobStatus (yang tetap memutuskan). */
+export function boardTargets(status: JobStatus, notary: boolean): JobStatus[] {
+  if (!notary && (status === "REVIEW" || status === "READY_FOR_SIGNING")) return [];
+  return VALID_TRANSITIONS[status].filter((s) => s !== "REVIEW" && (notary || !["READY_FOR_SIGNING", "COMPLETED", "CANCELLED"].includes(s)));
+}
+
 export function getValidNextStatuses(status: JobStatus): JobStatus[] {
   return VALID_TRANSITIONS[status] ?? [];
 }

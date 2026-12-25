@@ -204,6 +204,32 @@ export async function changeJobStatusForm(jobId: string, formData: FormData) {
   backToJob(jobId, now?.status === newStatus ? "ok" : "err", "status");
 }
 
+/** Geser kartu di papan Kanban. Semua aturan tetap di updateJobStatus; di sini hanya dijelaskan alasannya bila ditolak. */
+export async function moveJobStatus(jobId: string, from: JobStatus, to: JobStatus): Promise<{ error?: string }> {
+  const before = await prisma.job.findUnique({ where: { id: jobId }, select: { status: true, recordStatus: true } });
+  if (!before || before.recordStatus !== "ACTIVE") return { error: "Pekerjaan tidak ditemukan." };
+  if (before.status !== from) return { error: "Status pekerjaan sudah berubah; muat ulang halaman." };
+  await updateJobStatus(jobId, to);
+  const now = await prisma.job.findUnique({ where: { id: jobId }, select: { status: true } });
+  if (now?.status === to) return {};
+  return { error: to === "COMPLETED" ? "Belum bisa selesai: masih ada draft akta yang belum disahkan." : "Status ini tidak bisa diubah dari sini." };
+}
+
+/** Centang tugas dari Dashboard; nilainya ditentukan (bukan dibalik) supaya klik ganda aman. */
+export async function setTaskDone(taskId: string, jobId: string, done: boolean): Promise<{ ok: boolean }> {
+  const user = await requireUser();
+  await assertPermission(user.id, PERMISSIONS.EDIT_JOBS);
+  const task = await prisma.jobTask.findFirst({ where: { id: taskId, jobId }, select: { status: true } });
+  if (!task) return { ok: false };
+  if ((task.status === "DONE") !== done) {
+    await prisma.jobTask.update({ where: { id: taskId }, data: { status: done ? "DONE" : "TODO", completedAt: done ? new Date() : null } });
+    await writeAuditLog({ userId: user.id, action: "task_status_toggled", entityType: "JobTask", entityId: taskId, previousValue: { status: task.status }, newValue: { status: done ? "DONE" : "TODO" } });
+  }
+  // Sengaja tanpa revalidatePath: Dashboard akan langsung memuat ulang daftarnya, tugas yang baru dicentang
+  // hilang seketika, dan klik "batalkan" mengenai tugas berikutnya. TaskTick memuat ulang setelah jeda.
+  return { ok: true };
+}
+
 /** Notaris membuka lagi pekerjaan yang terlanjur ditandai selesai / dibatalkan. */
 export async function reopenJob(jobId: string) {
   const user = await requireUser();

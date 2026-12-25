@@ -2,8 +2,6 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { SessionWatcher } from "@/components/layout/SessionWatcher";
 import { Suspense } from "react";
-import { cookies } from "next/headers";
-import { SIDEBAR_COOKIE, SIDEBAR_FULL } from "@/lib/theme";
 import { NavigationProgress } from "@/components/motion/NavigationProgress";
 import { WELCOME_PENDING_SCRIPT, WelcomeOverlay } from "@/components/motion/WelcomeOverlay";
 import { requireUser } from "@/lib/session";
@@ -17,6 +15,7 @@ import { TrashUndoBar } from "@/components/trash/TrashUndoBar";
 import { RouteModal } from "@/components/popup/RouteModal";
 import { Toaster } from "@/components/popup/Toaster";
 import { KeepInputs } from "@/components/popup/KeepInputs";
+import { PeekCard } from "@/components/popup/PeekCard";
 import { RowLinks } from "@/components/popup/RowLinks";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_BACKGROUND, isBackgroundPreset, userImageUrl } from "@/lib/userAppearance";
@@ -31,8 +30,6 @@ export default async function DashboardLayout({ children, modal }: { children: R
   const look = await prisma.user.findUnique({ where: { id: user.id }, select: { backgroundPreset: true, backgroundKey: true, appearanceVersion: true } });
   const bgPreset = isBackgroundPreset(look?.backgroundPreset) ? look!.backgroundPreset : DEFAULT_BACKGROUND;
   const bgImage = bgPreset === "foto" && look?.backgroundKey ? userImageUrl("background", look.appearanceVersion) : null;
-
-  const mini = (await cookies()).get(SIDEBAR_COOKIE)?.value !== SIDEBAR_FULL;
 
   // Permission diambil SEKALI di sini (satu query) lalu dipakai untuk
   // menyaring menu. Komponen Sidebar menerima hasil yang sudah bersih,
@@ -50,7 +47,7 @@ export default async function DashboardLayout({ children, modal }: { children: R
         <NavigationProgress />
       </Suspense>
       <SessionWatcher />
-      <Sidebar sections={sections} defaultMini={mini} />
+      <Sidebar sections={sections} />
       <div className="flex min-w-0 flex-1 flex-col lg:overflow-hidden">
         <TopBar />
         <main className="flex-1 p-4 pb-24 sm:p-6 lg:overflow-y-auto lg:pb-6">
@@ -63,6 +60,7 @@ export default async function DashboardLayout({ children, modal }: { children: R
       <RouteModal>{modal}</RouteModal>
       <Toaster />
       <RowLinks />
+      <PeekCard />
       <KeepInputs />
     </div>
   );

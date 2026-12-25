@@ -1108,31 +1108,41 @@ html[data-skin="glass"] main .page-enter > * > :not(.surface):not(:has(.surface)
 /* ================================================================== */
 /* SIDEBAR layar lebar: penuh <-> ikon saja (components/layout/Sidebar) */
 /* ================================================================== */
-.app-side { display: none; }
+.side-slot { display: none; }
 @media (min-width: 1024px) {
+  /* Tempat di tata letak selalu selebar ikon; panelnya yang melebar di atas halaman. */
+  .side-slot { position: relative; z-index: 35; display: block; flex: none; width: 68px; height: 100%; }
   .app-side {
     --side-ease: cubic-bezier(0.32, 0.72, 0, 1);
-    position: relative;
-    z-index: 35;
-    display: block;
-    flex: none;
+    position: absolute;
+    top: 0;
+    left: 0;
     height: 100%;
     width: 16rem;
-    transition: width 420ms var(--side-ease);
+    transition: width 340ms var(--side-ease);
   }
   .app-side[data-mini] { width: 68px; }
-  /* Sidebar kecil: halaman yang lebarnya dibatasi ikut mengisi ruang yang terbuka. */
-  .page-enter > [class*="max-w-"] { transition: max-width 420ms cubic-bezier(0.32, 0.72, 0, 1); }
-  .app-side[data-mini] ~ div .page-enter > [class*="max-w-"] { max-width: 100%; }
+  /* Halaman yang lebarnya dibatasi mengisi ruang di samping sidebar ikon. */
+  .page-enter > [class*="max-w-"] { max-width: 100%; }
 }
+/* Alas di belakang kaca saat melebar: isi halaman di bawahnya meredup, tulisan menu tetap terbaca. */
+.side-tint {
+  position: absolute;
+  inset: 0;
+  border-radius: 30px;
+  background: rgb(var(--canvas) / 0.86);
+  box-shadow: 0 24px 60px -18px rgb(0 0 0 / 0.6);
+  transition: opacity 240ms ease-out;
+}
+.app-side[data-mini] .side-tint { opacity: 0; }
 .app-side > .sidebar-panel { width: 100%; }
 /* Tulisan memudar di tempat (lebar tetap, jadi tidak terlipat ulang saat panel menyempit). */
-.app-side .side-text { transition: opacity 240ms ease-out 100ms, transform 420ms var(--side-ease); }
-.app-side[data-mini] .side-text { opacity: 0; transform: translateX(-8px); transition-delay: 0ms; transition-duration: 140ms, 420ms; }
+.app-side .side-text { transition: opacity 200ms ease-out 70ms, transform 340ms var(--side-ease); }
+.app-side[data-mini] .side-text { opacity: 0; transform: translateX(-8px); transition-delay: 0ms; transition-duration: 120ms, 340ms; }
 .app-side .side-label { flex: none; width: 168px; }
 .app-side .nav-item { overflow: hidden; }
-.side-brand { transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1); }
-.side-brand img { transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1); }
+.side-brand { transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1); }
+.side-brand img { transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1); }
 .app-side[data-mini] .side-brand { transform: translateX(-2px); }
 .app-side[data-mini] .side-brand img { transform: scale(0.8); }
 .app-side .side-nav { scrollbar-gutter: auto; }
@@ -1153,53 +1163,6 @@ html[data-skin="glass"] .app-side[data-mini] .side-nav::-webkit-scrollbar { widt
   transition: opacity 220ms ease-out, transform 420ms var(--side-ease);
 }
 .app-side[data-mini] .side-section::after { opacity: 1; transform: none; }
-/* Tombol panah di tepi kanan panel. */
-.side-toggle {
-  position: absolute;
-  z-index: 20; /* di atas panel: dulu separuh tombol tertutup panel dan kliknya nyasar ke menu */
-  right: -15px;
-  top: 17px; /* sebaris logo, di atas area gulir menu */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  color: rgb(var(--foreground));
-  background: rgb(var(--background));
-  box-shadow: 0 0 0 1px rgb(var(--foreground) / 0.16), 0 4px 12px -4px rgb(0 0 0 / 0.5);
-  transition: background-color 180ms ease-out, color 180ms ease-out, box-shadow 220ms ease-out, transform 360ms var(--spring-bounce, ease-out);
-}
-/* Area klik lebih luas daripada lingkarannya. */
-.side-toggle::before { content: ""; position: absolute; inset: -12px -6px -12px -4px; border-radius: 14px; }
-.side-toggle:hover {
-  background: rgb(var(--primary));
-  color: rgb(var(--primary-foreground));
-  transform: scale(1.12);
-  box-shadow: 0 0 0 1px rgb(var(--primary) / 0.5), 0 0 0 6px rgb(var(--primary) / 0.16), 0 6px 16px -6px rgb(var(--primary) / 0.7);
-}
-html[data-skin="glass"] .side-toggle:active { transform: scale(0.92); }
-.side-toggle svg { transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1); }
-.app-side[data-mini] .side-toggle svg { transform: rotate(180deg); }
-/* Nama menu di samping ikon. */
-.side-tip {
-  position: absolute;
-  left: calc(100% + 12px);
-  z-index: 21;
-  padding: 6px 12px;
-  border-radius: 999px;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 600;
-  color: rgb(var(--foreground));
-  background: rgb(var(--background));
-  box-shadow: 0 0 0 1px rgb(var(--foreground) / 0.14), 0 10px 24px -10px rgb(0 0 0 / 0.6);
-  opacity: 0;
-  transform: translate(-6px, -50%);
-  pointer-events: none;
-  transition: opacity 140ms ease-out, transform 200ms var(--side-ease);
-}
-.side-tip[data-show] { opacity: 1; transform: translate(0, -50%); }
 /* Kotak menu aktif yang meluncur. */
 .nav-lens { position: absolute; z-index: 0; top: 0; left: 0; right: 0; margin: 0 !important; border-radius: 14px; pointer-events: none; }
 .nav-lens.is-gliding { transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1), height 420ms cubic-bezier(0.32, 0.72, 0, 1); }
@@ -1215,7 +1178,7 @@ html[data-skin="glass"].dark .nav-lens {
 html[data-skin="glass"] [data-lens] .nav-item[aria-current="page"],
 html[data-skin="glass"].dark [data-lens] .nav-item[aria-current="page"] { background-color: transparent; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
-  .page-enter > [class*="max-w-"], .app-side, .app-side *, .side-brand, .side-toggle svg, .nav-lens.is-gliding { transition: none !important; }
+  .app-side, .app-side *, .side-brand, .nav-lens.is-gliding { transition: none !important; }
 }
 /* Scrollbar baru tampil saat area disorot (seperti macOS). */
 html[data-skin="glass"] :not(:hover)::-webkit-scrollbar-thumb { background-color: transparent; }
@@ -1352,8 +1315,6 @@ button:not(:disabled), summary, label:has(> input[type="checkbox"], > input[type
   :is(a, button):not(:disabled):hover svg.lucide-bell { animation: ic-swing 640ms ease-in-out; transform-origin: 50% 10%; }
   :is(a, button):not(:disabled):hover svg:is(.lucide-trash-2, .lucide-pencil, .lucide-pen-line, .lucide-brush) { animation: ic-wiggle 460ms ease-in-out; }
   .nav-item:hover svg:is(.lucide-calendar, .lucide-calendar-check, .lucide-clock, .lucide-archive, .lucide-stamp, .lucide-building-2) { animation: ic-hop 460ms ease-out; }
-  .side-toggle:not(:disabled):hover svg.lucide { transform: translateX(-2px); }
-  .app-side[data-mini] .side-toggle:not(:disabled):hover svg.lucide { transform: rotate(180deg) translateX(-2px); }
 
   /* Menu sidebar: tulisan bergeser halus, ikon berwarna. */
   .nav-item:hover svg.lucide { color: rgb(var(--primary)); }
@@ -1387,3 +1348,37 @@ button:not(:disabled), summary, label:has(> input[type="checkbox"], > input[type
   main tbody tr:has(a[href^="/"]):not(:has(input:not([type="hidden"]), select, textarea)) { transition: background-color 180ms ease-out; }
   main tbody tr:has(a[href^="/"]):not(:has(input:not([type="hidden"]), select, textarea)):hover { background-color: rgb(var(--primary) / 0.07); }
 }
+
+/* ---- Papan Kanban: geser kartu ---- */
+.kanban-col { border-radius: 14px; outline: 2px solid transparent; outline-offset: 5px; transition: opacity 200ms ease-out, background-color 200ms ease-out, box-shadow 200ms ease-out, outline-color 200ms ease-out; }
+.kanban-col.is-dim { opacity: 0.4; }
+.kanban-col.is-target { outline-color: rgb(var(--primary) / 0.25); }
+.kanban-col.is-over { background-color: rgb(var(--primary) / 0.1); box-shadow: 0 0 0 5px rgb(var(--primary) / 0.1); outline-color: rgb(var(--primary) / 0.75); }
+.kanban-card.is-lifted { opacity: 0.35; }
+.kanban-slot { height: 74px; border: 2px dashed rgb(var(--primary) / 0.7); border-radius: 14px; animation: soft-in 160ms ease-out; }
+.kanban-ghost { position: fixed; z-index: 90; pointer-events: none; will-change: transform; filter: drop-shadow(0 18px 28px rgb(0 0 0 / 0.45)); }
+/* Bayangan yang ikut kursor: warna padat, tanpa blur, supaya tetap mulus. */
+html .kanban-ghost > a > * { background: rgb(var(--background)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.is-kanban-dragging, .is-kanban-dragging * { cursor: grabbing !important; user-select: none; }
+@media (hover: hover) and (pointer: fine) { .kanban-card.can-drag, .kanban-card.can-drag a { cursor: grab; } }
+@media (prefers-reduced-motion: no-preference) {
+  .kanban-card.is-landed { animation: kanban-land 420ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .kanban-count { display: inline-block; animation: kanban-land 320ms ease-out; }
+}
+@keyframes kanban-land { from { transform: scale(1.06); } }
+
+/* ---- Centang tugas di Dashboard ---- */
+.tick-btn { position: relative; margin-top: 6px; width: 26px; height: 26px; flex: none; border-radius: 999px; border: 2px solid rgb(var(--foreground) / 0.32); transition: background-color 180ms ease-out, border-color 180ms ease-out, transform 180ms ease-out; }
+.tick-btn::before { content: ""; position: absolute; inset: -9px; }
+.tick-btn svg { width: 100%; height: 100%; fill: none; stroke: rgb(var(--primary)); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset 260ms ease-out; }
+.is-done .tick-btn { background: rgb(var(--primary)); border-color: rgb(var(--primary)); }
+.is-done .tick-btn svg { stroke: rgb(var(--primary-foreground)); stroke-dashoffset: 0; }
+@media (hover: hover) { .tick-btn:hover { border-color: rgb(var(--primary)); transform: scale(1.12); } .task-tick:not(.is-done) .tick-btn:hover svg { stroke-dashoffset: 0; } }
+.task-tick > div { transition: opacity 260ms ease-out; }
+.task-tick.is-done > div { opacity: 0.45; text-decoration: line-through; }
+
+/* ---- Kartu intip klien / pekerjaan ---- */
+.peek-card { position: fixed; z-index: 60; width: 300px; padding: 14px 16px; border-radius: 18px; pointer-events: none; background: rgb(var(--background)); box-shadow: 0 0 0 1px rgb(var(--foreground) / 0.12), 0 24px 48px -16px rgb(0 0 0 / 0.6); animation: peek-in 170ms cubic-bezier(0.22, 1, 0.36, 1); transform-origin: 24px 0; }
+.peek-card[data-up] { transform-origin: 24px 100%; }
+@keyframes peek-in { from { opacity: 0; transform: translateY(4px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .peek-card, .kanban-slot { animation: none; } .kanban-col, .tick-btn, .tick-btn svg, .task-tick > div { transition: none; } }

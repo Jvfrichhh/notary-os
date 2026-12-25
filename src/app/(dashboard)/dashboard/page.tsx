@@ -1,3 +1,4 @@
+import { TaskTick } from "@/components/jobs/TaskTick";
 import { getT } from "@/lib/i18n/server";
 import { isNotary } from "@/lib/trash";
 import { type Locale, type Translator } from "@/lib/i18n";
@@ -129,6 +130,11 @@ function greeting(t: Translator) {
   return { salam };
 }
 
+/** Baris tugas; yang boleh mengubah pekerjaan mendapat lingkaran centang. */
+function UpcomingItem({ canTick, children, ...task }: { canTick: boolean; taskId: string; jobId: string; title: string; children: React.ReactNode }) {
+  return canTick ? <TaskTick {...task}>{children}</TaskTick> : <li>{children}</li>;
+}
+
 interface PageProps {
   searchParams: { denied?: string; password?: string };
 }
@@ -145,6 +151,7 @@ export default async function DashboardPage(props: Async<PageProps>) {
   const permissions = await getUserPermissions(user.id);
   const canViewJobs = permissions.has(PERMISSIONS.VIEW_JOBS);
   const canCreateJobs = permissions.has(PERMISSIONS.CREATE_JOBS);
+  const canEditJobs = permissions.has(PERMISSIONS.EDIT_JOBS);
   const notary = await isNotary(user.id);
   const complianceAlerts = permissions.has(PERMISSIONS.EDIT_REPERTORIUM) ? await getComplianceAlerts() : [];
   const accessDenied = searchParams.denied === "1";
@@ -326,8 +333,8 @@ export default async function DashboardPage(props: Async<PageProps>) {
                   const d = task.dueDate!;
                   const tone = classifyDeadline(d, "IN_PROGRESS");
                   return (
-                    <li key={task.id}>
-                      <Link href={`/jobs/${task.job.id}`} className="flex items-start gap-3 hover:opacity-90">
+                    <UpcomingItem key={task.id} canTick={canEditJobs} taskId={task.id} jobId={task.job.id} title={task.title}>
+                      <Link data-no-peek href={`/jobs/${task.job.id}`} className="flex items-start gap-3 hover:opacity-90">
                         <span className={`w-12 shrink-0 rounded-md py-1.5 text-center ${DEADLINE_TONE[tone]}`}>
                           <span className="block text-lg font-extrabold leading-tight">{d.getUTCDate()}</span>
                           <span className="block text-[11px] font-bold">{MONTH_SHORT[locale][d.getUTCMonth()]}</span>
@@ -339,7 +346,7 @@ export default async function DashboardPage(props: Async<PageProps>) {
                           </span>
                         </span>
                       </Link>
-                    </li>
+                    </UpcomingItem>
                   );
                 })}
               </ul>

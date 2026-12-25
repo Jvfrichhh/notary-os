@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { SIDEBAR_COOKIE, SIDEBAR_FULL } from "@/lib/theme";
 import { SIDE_SETTLED } from "@/components/skin/LiquidSurfaces";
 import { OPEN_SEARCH_EVENT } from "./TopBarSearch";
 import { useT } from "@/components/i18n/LocaleProvider";
@@ -29,7 +28,6 @@ import {
   ScrollText,
   Bell,
   Menu,
-  ChevronLeft,
   Search,
   X,
   CalendarCheck,
@@ -93,15 +91,13 @@ interface SidebarProps {
    * mengambil keputusan hak akses sendiri -- hanya merender.
    */
   sections: NavSectionConfig[];
-  /** Pilihan terakhir pengguna (cookie): sidebar layar lebar hanya ikon. */
-  defaultMini?: boolean;
 }
 
 /**
- * Layar lebar: sidebar tetap di kiri, bisa dikecilkan menjadi ikon saja (tombol panah / Ctrl+B). Layar kecil (HP/tablet): tombol menu di
+ * Layar lebar: sidebar ikon di kiri yang melebar saat kursor masuk. Layar kecil (HP/tablet): tombol menu di
  * kiri atas membuka laci menu; laci tertutup otomatis saat berpindah halaman.
  */
-export function Sidebar({ sections, defaultMini = true }: SidebarProps) {
+export function Sidebar({ sections }: SidebarProps) {
   const pathname = usePathname();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -210,7 +206,7 @@ export function Sidebar({ sections, defaultMini = true }: SidebarProps) {
 
   return (
     <>
-      <DesktopSidebar sections={sections} pathname={pathname} defaultMini={defaultMini} />
+      <DesktopSidebar sections={sections} pathname={pathname} />
       {/* Dok HP gaya iOS: tab bar kapsul (lensa aktif meluncur antar tab) + tombol menu bulat terpisah */}
       {/* Dok HP gaya iOS: satu kapsul kaca — 4 tujuan utama + Cari; lensa aktif meluncur antar tab */}
       <div className="mobile-dock-wrap">
@@ -260,74 +256,82 @@ function navLabel(t: ReturnType<typeof useT>, item: { href: string; label: strin
   return v === `nav.${item.href}` ? item.label : v;
 }
 
-/**
- * Sidebar layar lebar. Saat dikecilkan hanya lebar pembungkusnya yang beranimasi: ikon tidak
- * berpindah tempat, tulisan memudar, dan nama menu tampil di samping saat ikon disorot.
- */
-function DesktopSidebar({ sections, pathname, defaultMini }: { sections: NavSectionConfig[]; pathname: string | null; defaultMini: boolean }) {
-  const t = useT();
-  const [mini, setMini] = useState(defaultMini);
-  const [tip, setTip] = useState<{ label: string; top: number; show: boolean }>({ label: "", top: 0, show: false });
-  const wrap = useRef<HTMLDivElement>(null);
+const OPEN_DELAY = 70; // kursor yang hanya melintas tidak membuka sidebar
+const CLOSE_DELAY = 180; // keluar sebentar (melewati sudut) tidak langsung menutup
+const MOVE_MS = 340; // sama dengan durasi lebar di globals.css (.app-side)
 
-  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const toggle = useCallback(() => {
+/**
+ * Sidebar layar lebar: hanya ikon; melebar saat kursor (atau fokus keyboard) masuk dan mengecil lagi
+ * saat keluar. Panelnya melebar DI ATAS halaman, jadi isi halaman tidak ikut bergeser atau dihitung
+ * ulang di setiap frame. Layar sentuh: ketukan pertama membuka, ketuk di luar untuk menutup.
+ */
+function DesktopSidebar({ sections, pathname }: { sections: NavSectionConfig[]; pathname: string | null }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const timer = useRef(0);
+  const touch = useRef(false);
+
+  const go = useCallback((next: boolean, delay: number) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setOpen(next), delay);
+  }, []);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // Peta pembiasan kaca dibuat ulang sekali setelah gerakannya selesai, bukan di setiap frame.
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
     const root = document.documentElement;
     root.classList.add("side-moving");
-    if (settle.current) clearTimeout(settle.current);
-    settle.current = setTimeout(() => {
+    const done = () => {
       root.classList.remove("side-moving");
       window.dispatchEvent(new Event(SIDE_SETTLED));
-    }, 460);
-    setTip((x) => ({ ...x, show: false }));
-    setMini((m) => {
-      document.cookie = `${SIDEBAR_COOKIE}=${m ? SIDEBAR_FULL : "mini"};path=/;max-age=31536000;SameSite=Lax${window.location.protocol === "https:" ? ";Secure" : ""}`;
-      return !m;
-    });
-  }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "b") return;
-      if ((e.target as HTMLElement | null)?.isContentEditable || document.querySelector("dialog[open]")) return;
-      e.preventDefault();
-      toggle();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [toggle]);
+    const id = window.setTimeout(done, MOVE_MS + 30);
+    return () => {
+      window.clearTimeout(id);
+      root.classList.remove("side-moving");
+    };
+  }, [open]);
 
-  const showTip = (target: EventTarget) => {
-    const item = mini && (target as HTMLElement).closest?.<HTMLElement>("[data-tip]");
-    if (!item || !wrap.current) return setTip((x) => (x.show ? { ...x, show: false } : x));
-    const r = item.getBoundingClientRect();
-    setTip({ label: item.dataset.tip ?? "", top: r.top - wrap.current.getBoundingClientRect().top + r.height / 2, show: true });
-  };
-  const hideTip = () => setTip((x) => (x.show ? { ...x, show: false } : x));
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && !wrap.current?.contains(e.target as Node)) go(false, 0);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && go(false, 0);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open, go]);
 
   return (
-    <div
-      ref={wrap}
-      className="app-side"
-      data-mini={mini ? "" : undefined}
-      onPointerOver={(e) => e.pointerType === "mouse" && showTip(e.target)}
-      onPointerLeave={hideTip}
-      onFocus={(e) => (e.target as HTMLElement).matches(":focus-visible") && showTip(e.target)}
-      onBlur={hideTip}
-      onScrollCapture={hideTip}
-    >
-      <SidebarPanel sections={sections} pathname={pathname} />
-      {/* Bereaksi saat DITEKAN: tombolnya ikut bergeser, jadi "click" (tekan + lepas di elemen yang
-          sama) bisa gagal bila ditekan lagi selagi bergerak. onClick hanya untuk keyboard (detail 0). */}
-      <button
-        type="button"
-        onPointerDown={(e) => e.button === 0 && toggle()}
-        onClick={(e) => e.detail === 0 && toggle()}
-        aria-expanded={!mini} aria-label={mini ? t("nav.expand") : t("nav.collapse")} title={`${mini ? t("nav.expand") : t("nav.collapse")} (Ctrl+B)`} className="side-toggle">
-        <ChevronLeft className="h-4 w-4" />
-      </button>
-      <span aria-hidden="true" className="side-tip" data-show={tip.show ? "" : undefined} style={{ top: tip.top }}>
-        {tip.label}
-      </span>
+    <div className="side-slot">
+      <div
+        ref={wrap}
+        className="app-side"
+        data-mini={open ? undefined : ""}
+        onPointerEnter={(e) => e.pointerType === "mouse" && go(true, OPEN_DELAY)}
+        onPointerLeave={(e) => e.pointerType === "mouse" && go(false, CLOSE_DELAY)}
+        onPointerDownCapture={(e) => (touch.current = e.pointerType !== "mouse")}
+        onClickCapture={(e) => {
+          if (!touch.current || open) return;
+          e.preventDefault();
+          e.stopPropagation();
+          go(true, 0);
+        }}
+        onFocus={(e) => (e.target as HTMLElement).matches(":focus-visible") && go(true, 0)}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && !e.currentTarget.matches(":hover") && go(false, CLOSE_DELAY)}
+      >
+        <span aria-hidden="true" className="side-tint" />
+        <SidebarPanel sections={sections} pathname={pathname} />
+      </div>
     </div>
   );
 }
@@ -403,7 +407,6 @@ function SidebarPanel({ sections, pathname, onClose }: { sections: NavSectionCon
                     key={item.href}
                     href={item.href}
                     aria-current={isActive ? "page" : undefined}
-                    data-tip={navLabel(t, item)}
                     onClick={(e) => {
                       if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && pathname !== item.href) setPending(item.href);
                     }}

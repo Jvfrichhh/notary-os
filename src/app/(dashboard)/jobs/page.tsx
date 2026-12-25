@@ -1,3 +1,5 @@
+import { KanbanBoard } from "@/components/jobs/KanbanBoard";
+import { isNotary } from "@/lib/trash";
 import { FilterForm } from "@/components/ui/FilterForm";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -8,7 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { classifyDeadline, formatDate, formatStatusLabel, getJakartaToday } from "@/lib/format";
-import { JOB_STATUSES } from "@/lib/jobStatus";
+import { JOB_STATUSES, boardTargets } from "@/lib/jobStatus";
 import { cn } from "@/lib/utils";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
@@ -30,6 +32,7 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
   const { searchParams } = await unwrapProps(props);
   const user = await requirePermission(PERMISSIONS.VIEW_JOBS);
   const canCreate = await userHasPermission(user.id, PERMISSIONS.CREATE_JOBS);
+  const [canEdit, notary] = await Promise.all([userHasPermission(user.id, PERMISSIONS.EDIT_JOBS), isNotary(user.id)]);
 
   const view = searchParams.view === "kanban" ? "kanban" : "table";
   const q = searchParams.q?.trim() ?? "";
@@ -189,40 +192,20 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
             {tp("Menampilkan")} {KANBAN_LIMIT} {tp("pekerjaan terbaru dari")} {total}. {tp("Pakai tampilan Tabel atau pencarian untuk yang lebih lama.")}
           </p>
         )}
-        <div className="flex gap-4 overflow-x-auto pb-2">
-          {JOB_STATUSES.map((status) => {
-            const columnJobs = jobs.filter((j) => j.status === status);
-            return (
-              <div key={status} className="w-72 max-w-[85vw] flex-shrink-0">
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {tp(formatStatusLabel(status))}
-                  </p>
-                  <span className="text-xs text-muted-foreground">{columnJobs.length}</span>
-                </div>
-                <div className="space-y-2">
-                  {columnJobs.map((job) => (
-                    <Link key={job.id} href={`/jobs/${job.id}`}>
-                      <Card className="!p-3 hover:border-primary/40">
-                        <p className="text-sm font-medium text-foreground">{job.jobNumber}</p>
-                        <p className="text-xs text-muted-foreground">{job.client.fullName}</p>
-                        <div className="mt-2 flex items-center justify-between">
-                          <StatusBadge tone={classifyDeadline(job.deadline, job.status)} label={formatDate(job.deadline)} />
-                          <span className="text-[11px] text-muted-foreground">{job.pic?.name ?? "-"}</span>
-                        </div>
-                      </Card>
-                    </Link>
-                  ))}
-                  {columnJobs.length === 0 && (
-                    <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-                      {tp("Kosong")}
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <KanbanBoard
+          columns={JOB_STATUSES.map((status) => ({ status, label: tp(formatStatusLabel(status)) }))}
+          cards={jobs.map((job) => ({
+            id: job.id,
+            jobNumber: job.jobNumber,
+            client: job.client.fullName,
+            service: job.serviceType?.name ?? null,
+            pic: job.pic?.name ?? null,
+            status: job.status,
+            tone: classifyDeadline(job.deadline, job.status),
+            deadline: formatDate(job.deadline),
+            targets: canEdit ? boardTargets(job.status, notary) : []
+          }))}
+        />
         </>
       ) : (
         <Card className="!p-0">

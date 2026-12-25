@@ -1497,4 +1497,6 @@ export const PHRASES_EN: Record<string, string> = {
   "Terbaru": "Latest",
   "{0} pekerjaan berjalan": "{0} active jobs",
   "Tidak ada pekerjaan berjalan": "No active jobs",
+  "folder": "folders",
+  "Belum ada dokumen": "No documents yet",
 };

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS, userHasPermission } from "@/lib/permissions";
 import { Card } from "@/components/ui/Card";
+import { Pager } from "@/components/ui/Pager";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { formatDate, formatDateTime, formatFileSize, formatStatusLabel } from "@/lib/format";
 import type { Prisma } from "@prisma/client";
@@ -16,7 +17,8 @@ const CATEGORIES = ["CLIENT_DOCUMENT", "WORKING_DOCUMENT", "FINAL_DOCUMENT", "SU
 const PAGE_SIZE = 20;
 /** Batas dokumen dalam satu folder klien (dikelompokkan per pekerjaan, tanpa halaman). */
 const FOLDER_DOC_LIMIT = 500;
-const FOLDER_LIMIT = 60;
+/** Folder klien per halaman. */
+const FOLDER_PAGE_SIZE = 60;
 /** Nilai clientId untuk folder dokumen yang tidak terkait klien mana pun. */
 const NO_CLIENT = "none";
 
@@ -28,13 +30,15 @@ interface DocumentsPageProps {
     clientId?: string;
     jobId?: string;
     page?: string;
+    /** Halaman daftar folder asal, supaya "Semua folder" kembali ke tempat semula. */
+    fp?: string;
     view?: string;
   };
 }
 
 /**
  * Document Vault dengan tampilan folder:
- *  - default: satu folder per klien (cari dengan nama/nomor klien);
+ *  - default: satu folder per klien, termasuk klien yang belum punya dokumen (cari dengan nama/nomor klien);
  *  - klik folder: dokumen klien itu, dikelompokkan per pekerjaan;
  *  - "Semua file": daftar file seperti sebelumnya (cari nama file/deskripsi).
  */
@@ -48,6 +52,7 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
   const statusFilter = searchParams.status === "ARCHIVED" ? "ARCHIVED" : "ACTIVE";
   const category = CATEGORIES.includes(searchParams.category as never) ? searchParams.category : undefined;
   const page = Math.min(10000, Math.max(1, parseInt(searchParams.page ?? "1", 10) || 1));
+  const fp = /^[1-9]\d{0,3}$/.test(searchParams.fp ?? "") ? searchParams.fp : undefined;
   const clientId = searchParams.clientId || undefined;
   const view: "folders" | "files" | "client" = clientId ? "client" : searchParams.view === "files" || searchParams.jobId ? "files" : "folders";
 
@@ -57,6 +62,7 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
       category,
       status: statusFilter === "ARCHIVED" ? "ARCHIVED" : undefined,
       clientId,
+      fp: clientId ? fp : undefined,
       view: view === "files" ? "files" : undefined,
       page: page > 1 ? String(page) : undefined,
       ...overrides
@@ -134,28 +140,33 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
     });
     const stats = new Map(groups.map((g) => [g.clientId ?? NO_CLIENT, { count: g._count._all, last: g._max.uploadedAt }]));
     const ids = groups.map((g) => g.clientId).filter((x): x is string => !!x);
-    const clients = ids.length
-      ? await prisma.client.findMany({
-          where: {
-            id: { in: ids },
-            ...(q
-              ? {
+    // Tab Aktif: semua klien aktif, juga yang foldernya masih kosong. Tab Arsip: hanya yang punya dokumen arsip.
+    const clients = await prisma.client.findMany({
+      where: {
+        AND: [
+          statusFilter === "ACTIVE" ? { OR: [{ status: "ACTIVE" }, { id: { in: ids } }] } : { id: { in: ids } },
+          ...(q
+            ? [
+                {
                   OR: [
-                    { fullName: { contains: q, mode: "insensitive" } },
-                    { clientNumber: { contains: q, mode: "insensitive" } },
-                    { companyName: { contains: q, mode: "insensitive" } }
+                    { fullName: { contains: q, mode: "insensitive" as const } },
+                    { clientNumber: { contains: q, mode: "insensitive" as const } },
+                    { companyName: { contains: q, mode: "insensitive" as const } }
                   ]
                 }
-              : {})
-          },
-          select: { id: true, fullName: true, clientNumber: true, companyName: true }
-        })
-      : [];
+              ]
+            : [])
+        ]
+      },
+      select: { id: true, fullName: true, clientNumber: true, companyName: true }
+    });
     const folders = clients
-      .map((c) => ({ ...c, ...stats.get(c.id)! }))
-      .sort((a, b) => a.fullName.localeCompare(b.fullName, "id"));
-    const shown = folders.slice(0, FOLDER_LIMIT);
-    const noClient = !q ? stats.get(NO_CLIENT) : undefined;
+      .map((c) => ({ ...c, ...(stats.get(c.id) ?? { count: 0, last: null }) }))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName, "id") || a.clientNumber.localeCompare(b.clientNumber));
+    const folderPages = Math.max(1, Math.ceil(folders.length / FOLDER_PAGE_SIZE));
+    const folderPage = Math.min(page, folderPages);
+    const shown = folders.slice((folderPage - 1) * FOLDER_PAGE_SIZE, folderPage * FOLDER_PAGE_SIZE);
+    const noClient = !q && folderPage === folderPages ? stats.get(NO_CLIENT) : undefined;
 
     return (
       <div className="space-y-6">
@@ -191,10 +202,10 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
               {shown.map((f) => (
                 <Link
                   key={f.id}
-                  href={href({ clientId: f.id, q: undefined, page: undefined })}
+                  href={href({ clientId: f.id, q: undefined, page: undefined, fp: !q && folderPage > 1 ? String(folderPage) : undefined })}
                   className="group flex items-start gap-3 rounded-lg border border-border p-3 hover:border-primary/40 hover:bg-muted/50"
                 >
-                  <Folder className="mt-0.5 h-8 w-8 shrink-0 fill-amber-100 text-amber-500 group-hover:fill-amber-200" />
+                  <Folder className={`mt-0.5 h-8 w-8 shrink-0 ${f.count ? "fill-amber-100 text-amber-500 group-hover:fill-amber-200" : "text-muted-foreground"}`} />
                   <div className="min-w-0">
                     <p className="truncate font-medium text-foreground">{f.fullName}</p>
                     <p className="truncate text-xs text-muted-foreground">
@@ -202,7 +213,7 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
                       {f.companyName ? ` · ${f.companyName}` : ""}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {f.count} {tp("dokumen")}{f.last ? ` · ${formatDate(f.last)}` : ""}
+                      {f.count ? `${f.count} ${tp("dokumen")}${f.last ? ` · ${formatDate(f.last)}` : ""}` : tp("Belum ada dokumen")}
                     </p>
                   </div>
                 </Link>
@@ -221,11 +232,14 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
               )}
             </div>
           )}
-          {folders.length > FOLDER_LIMIT && (
-            <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
-              {tp("Menampilkan")} {FOLDER_LIMIT} {tp("dari")} {folders.length} {tp("folder. Ketik nama klien untuk mempersempit.")}
-            </p>
-          )}
+          <Pager
+            page={folderPage}
+            totalPages={folderPages}
+            summary={`${tp("Halaman")} ${folderPage} ${tp("dari")} ${folderPages} (${folders.length} ${tp("folder")})`}
+            prevLabel={tp("Sebelumnya")}
+            nextLabel={tp("Berikutnya")}
+            hrefFor={(n) => href({ page: n > 1 ? String(n) : undefined })}
+          />
         </Card>
       </div>
     );
@@ -297,7 +311,7 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
         <Card className="!p-0">
           <div className="flex flex-col gap-3 border-b border-border p-4">
             <nav className="flex flex-wrap items-center gap-1 text-sm">
-              <Link href={href({ clientId: undefined, q: undefined, category: undefined, page: undefined })} className="text-muted-foreground hover:text-foreground">
+              <Link href={href({ clientId: undefined, q: undefined, category: undefined, page: fp, fp: undefined })} className="text-muted-foreground hover:text-foreground">
                 {tp("Semua folder")}
               </Link>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -314,6 +328,7 @@ export default async function DocumentsPage(props: Async<DocumentsPageProps>) {
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <form className="flex flex-1 flex-col gap-2 sm:flex-row">
                 <input type="hidden" name="clientId" value={clientId} />
+                {fp && <input type="hidden" name="fp" value={fp} />}
                 <input
                   type="text"
                   name="q"

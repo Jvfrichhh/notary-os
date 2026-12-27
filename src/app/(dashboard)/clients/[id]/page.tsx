@@ -1,3 +1,4 @@
+import { involvesClient } from "@/lib/jobParties";
 import { TrashButton } from "@/components/trash/TrashButton";
 import { WhatsAppMenu } from "@/components/common/WhatsAppMenu";
 import { KANTOR, waNumber } from "@/lib/whatsapp";
@@ -88,10 +89,9 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
   const client = await prisma.client.findUnique({
     where: { id: params.id },
     include: {
-      jobs: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" }, take: 10, include: { pic: true } },
       documents: { where: { status: { not: "TRASHED" } }, orderBy: { uploadedAt: "desc" }, take: 5 },
       accounts: { orderBy: { createdAt: "asc" } },
-      _count: { select: { jobs: { where: { recordStatus: { not: "TRASHED" } } }, documents: { where: { status: { not: "TRASHED" } } } } }
+      _count: { select: { documents: { where: { status: { not: "TRASHED" } } } } }
     }
   });
 
@@ -99,6 +99,12 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
   // Di Tempat Sampah: buka dari sana (bisa dipulihkan).
   if (client.status === "TRASHED") redirect("/trash");
 
+  // Pekerjaan klien ini, juga yang ia ikuti sebagai pihak (penjual, ahli waris, dst.).
+  const jobWhere = { recordStatus: { not: "TRASHED" as const }, ...involvesClient(client.id) };
+  const [jobs, jobCount] = await Promise.all([
+    prisma.job.findMany({ where: jobWhere, orderBy: { createdAt: "desc" }, take: 10, include: { pic: true, client: { select: { fullName: true } }, parties: { where: { clientId: client.id }, select: { role: true } } } }),
+    prisma.job.count({ where: jobWhere })
+  ]);
   const showNewJob = canCreateJobs && client.status === "ACTIVE";
   const consentBy = client.dataConsentById
     ? (await prisma.user.findUnique({ where: { id: client.dataConsentById }, select: { name: true } }))?.name ?? null
@@ -350,15 +356,21 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
               </Popup>
             )}
           </div>
-          {client.jobs.length === 0 ? (
+          {jobs.length === 0 ? (
             <EmptyState title={tp("Belum ada pekerjaan.")} />
           ) : (
             <div className="divide-y divide-border">
-              {client.jobs.map((j) => (
+              {jobs.map((j) => (
                 <Link key={j.id} href={`/jobs/${j.id}`} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:bg-muted/50">
                   <div className="min-w-0">
                     <p className="font-medium text-foreground">{j.jobNumber}</p>
                     <p className="line-clamp-1 text-xs text-muted-foreground">{j.description ?? "-"}</p>
+                    {j.clientId !== client.id && (
+                      <p className="text-xs text-muted-foreground">
+                        {tp("Sebagai pihak")}
+                        {j.parties[0]?.role ? ` (${j.parties[0].role})` : ""} · {tp("klien utama {0}", [j.client.fullName])}
+                      </p>
+                    )}
                     {(aktaPerJob.get(j.id) ?? []).length > 0 && (
                       <p className="text-xs font-medium text-primary">
                         {(aktaPerJob.get(j.id) ?? []).map((a) => `${a.ppat ? "PPAT " : ""}${tp("Akta No.")} ${a.nomor}${a.tanggal ? ` (${formatDate(a.tanggal)})` : ""}`).join(", ")}
@@ -373,9 +385,9 @@ export default async function ClientDetailPage(props: Async<{ params: { id: stri
               ))}
             </div>
           )}
-          {client._count.jobs > client.jobs.length && (
+          {jobCount > jobs.length && (
             <Link href={`/jobs?q=${encodeURIComponent(client.fullName)}`} className="mt-2 inline-block text-xs font-medium text-primary hover:underline">
-              {tp("Lihat semua ({0})", [client._count.jobs])}
+              {tp("Lihat semua ({0})", [jobCount])}
             </Link>
           )}
         </Card>

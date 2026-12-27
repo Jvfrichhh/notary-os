@@ -1,3 +1,5 @@
+import { pmpjPeople } from "@/lib/jobParties";
+import { personFromClient } from "@/lib/deeds/types";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -18,7 +20,6 @@ import { stagesFor } from "@/lib/ppatStages";
 import { formatDateTime } from "@/lib/format";
 import { unwrapProps, type Async } from "@/lib/pageProps";
 import { getT } from "@/lib/i18n/server";
-import { missingPmpj } from "@/lib/pmpj";
 import { isNotary as isNotaryRole } from "@/lib/trash";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,9 @@ export default async function DeedDraftPage(props: Async<{
           jobNumber: true,
           status: true,
           notes: true,
-          pmpj: true,
+          clientRole: true,
+          pmpjChecks: true,
+          parties: { select: { role: true, client: true } },
           client: { include: { _count: { select: { accounts: { where: { isActive: true } } } } } }
         }
       },
@@ -62,7 +65,14 @@ export default async function DeedDraftPage(props: Async<{
   // Isi akta yang sudah disahkan = protokol notaris: hanya pemegang view_minuta.
   if (finalized && !(await userHasPermission(user.id, PERMISSIONS.VIEW_MINUTA))) notFound();
   const isPpat = !!template.ppat;
-  const pmpjMissing = missingPmpj(draft.job.pmpj, draft.job.client);
+  const pmpjMissing = pmpjPeople(draft.job)
+    .filter((p) => p.missing.length)
+    .flatMap((p) => (draft.job.parties.length ? [`${p.client.fullName}: ${p.missing.join(", ")}`] : p.missing));
+  // Pilihan "Isi dari data klien" di setiap identitas penghadap.
+  const peopleOptions = [{ client: draft.job.client, role: draft.job.clientRole }, ...draft.job.parties].map((p) => ({
+    label: `${p.client.fullName}${p.role ? ` (${p.role})` : ""}`,
+    person: personFromClient(p.client)
+  }));
   const labels = variantLabels(template);
   const canEdit = canEditJobs && !finalized;
   const data = (draft.data ?? {}) as DeedData;
@@ -222,6 +232,7 @@ export default async function DeedDraftPage(props: Async<{
         sections={sectionsFor(template)}
         initialData={data}
         savedAt={draft.updatedAt.toISOString()}
+        people={peopleOptions}
         canEdit={canEdit}
         submitJobId={canSubmit ? draft.job.id : undefined}
         labels={labels}

@@ -29,8 +29,13 @@ export async function GET(req: Request, ctx: Async<{ params: { id: string } }>) 
 
   // ?job=ID -> bagian transaksi & pemeriksaan terisi dari PMPJ pekerjaan itu.
   const jobId = new URL(req.url).searchParams.get("job");
-  const job = jobId ? await prisma.job.findFirst({ where: { id: jobId, clientId: c.id }, select: { jobNumber: true, serviceType: { select: { name: true } }, pmpj: true } }) : null;
-  const p = job?.pmpj ?? null;
+  const job = jobId
+    ? await prisma.job.findFirst({
+        where: { id: jobId, OR: [{ clientId: c.id }, { parties: { some: { clientId: c.id } } }] },
+        select: { jobNumber: true, serviceType: { select: { name: true } }, pmpjChecks: { where: { clientId: c.id } } }
+      })
+    : null;
+  const p = job?.pmpjChecks[0] ?? null;
 
   const now = new Date(Date.now() + 7 * 3600 * 1000);
   const tgl = `${now.getUTCDate()} ${BULAN[now.getUTCMonth()]} ${now.getUTCFullYear()}`;

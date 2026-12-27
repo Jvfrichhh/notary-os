@@ -1,4 +1,5 @@
 "use server";
+import { notifyJobClients } from "@/lib/jobParties";
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -91,13 +92,7 @@ export async function updateJobStatus(jobId: string, newStatus: JobStatus) {
   });
 
   // Portal klien: beri tahu klien dengan label versi klien (bukan istilah internal).
-  await createClientNotification({
-    clientId: job.clientId,
-    type: "status_changed",
-    message: `Status pekerjaan ${job.jobNumber} kini: ${portalStatusLabel(updated.status)}.`,
-    relatedEntityType: "Job",
-    relatedEntityId: job.id
-  });
+  await notifyJobClients({ id: job.id, clientId: job.clientId }, `Status pekerjaan ${job.jobNumber} kini: ${portalStatusLabel(updated.status)}.`);
   revalidateJob(jobId);
 }
 
@@ -239,13 +234,7 @@ export async function reopenJob(jobId: string) {
   const next: JobStatus = job.picId ? "IN_PROGRESS" : "INBOX";
   await prisma.job.update({ where: { id: jobId }, data: { status: next, completionDate: null } });
   await writeAuditLog({ userId: user.id, action: "job_status_changed", entityType: "Job", entityId: jobId, previousValue: { status: job.status }, newValue: { status: next, reopened: true } });
-  await createClientNotification({
-    clientId: job.clientId,
-    type: "status_changed",
-    message: `Status pekerjaan ${job.jobNumber} kini: ${portalStatusLabel(next)}.`,
-    relatedEntityType: "Job",
-    relatedEntityId: jobId
-  });
+  await notifyJobClients({ id: jobId, clientId: job.clientId }, `Status pekerjaan ${job.jobNumber} kini: ${portalStatusLabel(next)}.`);
   await notifyJobPeople(jobId, `${job.jobNumber} dibuka lagi oleh Notaris.`, { pic: true });
   backToJob(jobId, "ok", "reopened");
 }

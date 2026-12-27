@@ -54,7 +54,10 @@ import { PopupSubmit } from "@/components/popup/PopupSubmit";
 import { isNotary as isNotaryRole } from "@/lib/trash";
 import { JobStatusForm } from "@/components/jobs/JobStatusForm";
 import { PmpjForm, type PmpjInitial } from "@/components/jobs/PmpjForm";
-import { missingIdentity, missingPmpj, RISK_TONE } from "@/lib/pmpj";
+import { AddPartyForm, EditPartyForm, MainRoleForm } from "@/components/jobs/JobPartyForms";
+import { removeJobParty } from "@/app/(dashboard)/jobs/party-actions";
+import { PARTY_ROLES, pmpjPeople } from "@/lib/jobParties";
+import { missingIdentity, RISK_TONE } from "@/lib/pmpj";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +117,11 @@ export default async function JobDetailPage(props: Async<{
       deeds: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" } },
       ppatDeeds: { where: { recordStatus: { not: "TRASHED" } }, orderBy: { createdAt: "desc" }, select: { id: true, deedNumber: true, deedType: true, deedDate: true, submittedToBpnAt: true } },
       ppatStages: true,
-      pmpj: true
+      pmpjChecks: true,
+      parties: {
+        orderBy: { createdAt: "asc" },
+        include: { client: { include: { _count: { select: { accounts: { where: { isActive: true } } } } } } }
+      }
     }
   });
 
@@ -177,25 +184,29 @@ export default async function JobDetailPage(props: Async<{
     sisaTagihan: job.payments.filter((p) => p.recordStatus === "ACTIVE" && p.status !== "REFUNDED").reduce((n, p) => n + Number(p.remainingAmount ?? 0), 0),
     portalUrl: portalOrigin() ? `${portalOrigin()}/portal` : null
   });
-  const pmpjIdentity = missingIdentity(job.client);
-  const pmpjMissing = missingPmpj(job.pmpj, job.client);
-  const korporasi = job.client.clientType === "Perusahaan";
-  const pmpjInitial: PmpjInitial = {
-    sourceOfFunds: job.pmpj?.sourceOfFunds ?? "",
-    sourceOfWealth: job.pmpj?.sourceOfWealth ?? "",
-    transactionPurpose: job.pmpj?.transactionPurpose ?? job.serviceType?.name ?? "",
-    transactionValue: job.pmpj?.transactionValue ? Number(job.pmpj.transactionValue).toLocaleString("id-ID") : "",
-    actingFor: job.pmpj?.actingFor ?? (korporasi ? "KORPORASI" : "SENDIRI"),
-    beneficialOwner: job.pmpj?.beneficialOwner ?? (korporasi ? (job.client.beneficialOwner ?? "") : ""),
-    beneficialOwnerId: job.pmpj?.beneficialOwnerId ?? "",
-    isPep: job.pmpj?.isPep ?? job.client.isPep,
-    factors: { riskProfile: job.pmpj?.riskProfile ?? null, riskBusiness: job.pmpj?.riskBusiness ?? null, riskCountry: job.pmpj?.riskCountry ?? null, riskProduct: job.pmpj?.riskProduct ?? null },
-    riskLevel: job.pmpj?.riskLevel ?? "",
-    metAt: toDateInput(job.pmpj?.metAt ?? null),
-    metPlace: job.pmpj?.metPlace ?? "",
-    screenedAt: toDateInput(job.pmpj?.screenedAt ?? null),
-    screeningClear: job.pmpj?.screeningClear === true ? "ya" : job.pmpj?.screeningClear === false ? "tidak" : "",
-    analysis: job.pmpj?.analysis ?? ""
+  // PMPJ untuk setiap pengguna jasa: klien utama dan semua pihak pekerjaan.
+  const pmpjList = pmpjPeople(job);
+  const pmpjIncomplete = pmpjList.filter((p) => p.missing.length).length;
+  const pmpjInitialFor = (p: (typeof pmpjList)[number]): PmpjInitial => {
+    const c = p.check;
+    const korporasi = p.client.clientType === "Perusahaan";
+    return {
+      sourceOfFunds: c?.sourceOfFunds ?? "",
+      sourceOfWealth: c?.sourceOfWealth ?? "",
+      transactionPurpose: c?.transactionPurpose ?? job.serviceType?.name ?? "",
+      transactionValue: c?.transactionValue ? Number(c.transactionValue).toLocaleString("id-ID") : "",
+      actingFor: c?.actingFor ?? (korporasi ? "KORPORASI" : "SENDIRI"),
+      beneficialOwner: c?.beneficialOwner ?? (korporasi ? (p.client.beneficialOwner ?? "") : ""),
+      beneficialOwnerId: c?.beneficialOwnerId ?? "",
+      isPep: c?.isPep ?? p.client.isPep,
+      factors: { riskProfile: c?.riskProfile ?? null, riskBusiness: c?.riskBusiness ?? null, riskCountry: c?.riskCountry ?? null, riskProduct: c?.riskProduct ?? null },
+      riskLevel: c?.riskLevel ?? "",
+      metAt: toDateInput(c?.metAt ?? null),
+      metPlace: c?.metPlace ?? "",
+      screenedAt: toDateInput(c?.screenedAt ?? null),
+      screeningClear: c?.screeningClear === true ? "ya" : c?.screeningClear === false ? "tidak" : "",
+      analysis: c?.analysis ?? ""
+    };
   };
   const todayStart = getJakartaTodayDate();
   // Dokumen asli klien yang dititipkan ke kantor untuk pekerjaan ini.
@@ -284,6 +295,11 @@ export default async function JobDetailPage(props: Async<{
           <Link href={`/clients/${job.client.id}`} className="text-sm text-primary hover:underline">
             {job.client.fullName} · {job.client.clientNumber}
           </Link>
+          {job.parties.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {tp("Bersama")} {job.parties.map((p) => p.client.fullName).join(", ")}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {job.deadline ? (
@@ -361,6 +377,72 @@ export default async function JobDetailPage(props: Async<{
                               </Popup>
               </div>
             )}
+          </Card>
+
+          {/* Para pihak: klien lain dalam pekerjaan yang sama */}
+          <Card>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-foreground">{tp("Para Pihak")}</h2>
+                <p className="text-xs text-muted-foreground">{tp("Klien lain dalam pekerjaan ini. Tidak perlu membuat pekerjaan baru untuk setiap klien.")}</p>
+              </div>
+              {canEdit && job.status !== "CANCELLED" && (
+                <Popup trigger={tp("+ Tambah pihak")} title={tp("Tambah pihak")} description={tp("Pilih klien yang sudah terdaftar.")} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
+                  <AddPartyForm jobId={job.id} roles={PARTY_ROLES} exclude={[job.clientId, ...job.parties.map((p) => p.clientId)]} />
+                </Popup>
+              )}
+            </div>
+            <ul className="divide-y divide-border text-sm">
+              <li className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <Link href={`/clients/${job.client.id}`} className="font-medium text-foreground hover:underline">
+                    {job.client.fullName}
+                  </Link>
+                  <p className="text-xs text-muted-foreground">
+                    {job.client.clientNumber} · {job.clientRole ? `${job.clientRole} · ` : ""}
+                    {tp("Klien utama")}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{tp("Portal: lihat semua")}</span>
+                  {canEdit && (
+                    <Popup trigger={tp("Ubah")} title={tp("Peran klien utama")} className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-muted">
+                      <MainRoleForm jobId={job.id} roles={PARTY_ROLES} role={job.clientRole ?? ""} />
+                    </Popup>
+                  )}
+                </div>
+              </li>
+              {job.parties.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <Link href={`/clients/${p.client.id}`} className="font-medium text-foreground hover:underline">
+                      {p.client.fullName}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">
+                      {p.client.clientNumber}
+                      {p.role ? ` · ${p.role}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${p.portalAccess ? "bg-status-on-track/10 text-status-on-track" : "bg-muted text-muted-foreground"}`}>
+                      {p.portalAccess ? (p.client._count.accounts ? tp("Portal: lihat progres") : tp("Portal: belum punya akun")) : tp("Portal: tidak terlihat")}
+                    </span>
+                    {canEdit && (
+                      <>
+                        <Popup trigger={tp("Ubah")} title={p.client.fullName} className="rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-muted">
+                          <EditPartyForm partyId={p.id} roles={PARTY_ROLES} role={p.role ?? ""} portalAccess={p.portalAccess} hasAccount={p.client._count.accounts > 0} />
+                        </Popup>
+                        <form action={removeJobParty.bind(null, p.id)}>
+                          <ConfirmButton message={tp("Keluarkan {0} dari pekerjaan ini? Data kliennya tetap ada.", [p.client.fullName])} className="rounded-md px-2 py-1 text-xs font-medium text-status-overdue hover:bg-muted">
+                            {tp("Keluarkan")}
+                          </ConfirmButton>
+                        </form>
+                      </>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </Card>
 
           {/* Checklist */}
@@ -505,46 +587,69 @@ export default async function JobDetailPage(props: Async<{
             </Card>
           )}
 
-          {/* PMPJ per pekerjaan (Permenkum 10/2026) */}
+          {/* PMPJ per pengguna jasa (Permenkum 10/2026) */}
           <Card>
-            <div id="pmpj" className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-foreground">{tp("Mengenali klien (PMPJ)")}</h2>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${pmpjMissing.length ? "bg-status-due-soon/10 text-status-due-soon" : "bg-status-on-track/10 text-status-on-track"}`}>
-                  {pmpjMissing.length ? tp("Belum lengkap") : tp("Lengkap")}
-                </span>
-                {job.pmpj?.riskLevel && (
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${RISK_TONE[job.pmpj.riskLevel] ?? ""}`}>
-                    {tp("Risiko")} {tp(formatStatusLabel(job.pmpj.riskLevel)).toLowerCase()}
-                  </span>
-                )}
-              </div>
-              {canEdit && job.status !== "CANCELLED" && (
-                <Popup trigger={job.pmpj ? tp("Ubah PMPJ") : tp("Isi PMPJ")} title={tp("Mengenali klien (PMPJ)")} description={tp("Wajib untuk setiap pekerjaan sebelum akta disahkan. Boleh disimpan bertahap.")} wide className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted">
-                  <PmpjForm jobId={job.id} isNotary={isNotary} today={hariIniWa} initial={pmpjInitial} />
-                </Popup>
-              )}
+            <div id="pmpj" className="flex scroll-mt-24 flex-wrap items-center gap-2">
+              <h2 className="text-base font-bold text-foreground">{tp("Mengenali klien (PMPJ)")}</h2>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${pmpjIncomplete ? "bg-status-due-soon/10 text-status-due-soon" : "bg-status-on-track/10 text-status-on-track"}`}>
+                {pmpjIncomplete ? (pmpjList.length > 1 ? tp("{0} dari {1} belum lengkap", [pmpjIncomplete, pmpjList.length]) : tp("Belum lengkap")) : tp("Lengkap")}
+              </span>
             </div>
-            {pmpjMissing.length > 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {tp("Belum ada:")} {pmpjMissing.map((m) => tp(m)).join(", ")}.
-                {pmpjIdentity.length > 0 && canEditClients && (
-                  <>
-                    {" "}
-                    <Link href={`/clients/${job.client.id}/edit`} scroll={false} className="font-medium text-primary hover:underline">
-                      {tp("Lengkapi identitas klien")}
-                    </Link>
-                  </>
-                )}
-              </p>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {tp("Bertemu langsung {0}, daftar dicek {1}.", [formatDate(job.pmpj!.metAt), formatDate(job.pmpj!.screenedAt)])}
-              </p>
-            )}
-            <a href={`/api/clients/${job.client.id}/pmpj-form?job=${job.id}`} className="mt-2 inline-block text-xs font-medium text-primary hover:underline">
-              {tp("Unduh formulir PMPJ (Word)")}
-            </a>
+            <ul className="mt-2 divide-y divide-border">
+              {pmpjList.map((p) => (
+                <li key={p.client.id} className="py-3 first:pt-1 last:pb-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                        {pmpjList.length > 1 && <span className="break-words">{p.client.fullName}</span>}
+                        {pmpjList.length > 1 && p.role && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{p.role}</span>}
+                        {pmpjList.length > 1 && (
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${p.missing.length ? "bg-status-due-soon/10 text-status-due-soon" : "bg-status-on-track/10 text-status-on-track"}`}>
+                            {p.missing.length ? tp("Belum lengkap") : tp("Lengkap")}
+                          </span>
+                        )}
+                        {p.check?.riskLevel && (
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${RISK_TONE[p.check.riskLevel] ?? ""}`}>
+                            {tp("Risiko")} {tp(formatStatusLabel(p.check.riskLevel)).toLowerCase()}
+                          </span>
+                        )}
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {p.missing.length ? (
+                          <>
+                            {tp("Belum ada:")} {p.missing.map((m) => tp(m)).join(", ")}.
+                            {missingIdentity(p.client).length > 0 && canEditClients && (
+                              <>
+                                {" "}
+                                <Link href={`/clients/${p.client.id}/edit`} scroll={false} className="font-medium text-primary hover:underline">
+                                  {tp("Lengkapi identitas klien")}
+                                </Link>
+                              </>
+                            )}
+                          </>
+                        ) : (
+                          tp("Bertemu langsung {0}, daftar dicek {1}.", [formatDate(p.check!.metAt), formatDate(p.check!.screenedAt)])
+                        )}
+                      </p>
+                      <a href={`/api/clients/${p.client.id}/pmpj-form?job=${job.id}`} className="mt-1 inline-block text-xs font-medium text-primary hover:underline">
+                        {tp("Unduh formulir PMPJ (Word)")}
+                      </a>
+                    </div>
+                    {canEdit && job.status !== "CANCELLED" && (
+                      <Popup
+                        trigger={p.check ? tp("Ubah PMPJ") : tp("Isi PMPJ")}
+                        title={pmpjList.length > 1 ? `${tp("PMPJ")} · ${p.client.fullName}` : tp("Mengenali klien (PMPJ)")}
+                        description={tp("Wajib untuk setiap pengguna jasa sebelum akta disahkan. Boleh disimpan bertahap.")}
+                        wide
+                        className="shrink-0 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
+                      >
+                        <PmpjForm jobId={job.id} clientId={p.client.id} isNotary={isNotary} today={hariIniWa} initial={pmpjInitialFor(p)} />
+                      </Popup>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </Card>
 
           {/* Draft Akta */}
@@ -1178,6 +1283,10 @@ function timelineLabel(action: string, value: unknown): [string, string[]] {
       return v.reopened ? ["Pekerjaan dibuka lagi", []] : ["Status diubah menjadi {0}", [status]];
     case "job_status_auto":
       return str("reason") ? ["Status otomatis: {0} ({1})", [status, str("reason")]] : ["Status otomatis: {0}", [status]];
+    case "job_party_added":
+      return ["Pihak ditambahkan: {0}", [str("name")]];
+    case "job_party_removed":
+      return ["Pihak dikeluarkan: {0}", [str("name")]];
     case "job_bulk_cleanup":
       return ["Diubah lewat Rapikan Data", []];
     case "covernote_issued":
@@ -1207,6 +1316,7 @@ const TIMELINE_TEXT: Record<string, string> = {
   job_created: "Pekerjaan dibuat",
   job_updated: "Data pekerjaan diubah",
   job_company_linked: "Dihubungkan dengan Data Perseroan",
+  job_party_updated: "Data pihak diubah",
   pmpj_saved: "PMPJ disimpan",
   appointment_cancelled: "Jadwal dibatalkan",
   deed_draft_created: "Draft akta dibuat",

@@ -29,7 +29,7 @@ const cls = "w-full rounded-md border border-border bg-background px-3 py-2 text
 const LEVEL: Record<string, string> = { RENDAH: "Rendah", SEDANG: "Sedang", TINGGI: "Tinggi" };
 
 /** Isian PMPJ satu pekerjaan: transaksi, bertemu langsung, pengecekan daftar, risiko, analisis. */
-export function PmpjForm({ jobId, initial, isNotary, today }: { jobId: string; initial: PmpjInitial; isNotary: boolean; today: string }) {
+export function PmpjForm({ jobId, clientId, initial, isNotary, today }: { jobId: string; clientId: string; initial: PmpjInitial; isNotary: boolean; today: string }) {
   const tp = usePhrase();
   const [acting, setActing] = useState(initial.actingFor);
   const [pep, setPep] = useState(initial.isPep);
@@ -48,7 +48,7 @@ export function PmpjForm({ jobId, initial, isNotary, today }: { jobId: string; i
     </label>
   );
   return (
-    <PopupForm action={savePmpj.bind(null, jobId)} className="space-y-6">
+    <PopupForm action={savePmpj.bind(null, jobId, clientId)} className="space-y-6">
       <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold text-foreground">{tp("Transaksi")}</legend>
         {L({ t: "Sumber dana", children: <input name="sourceOfFunds" list="pmpj-dana" defaultValue={initial.sourceOfFunds} maxLength={200} autoComplete="off" className={cls} /> })}

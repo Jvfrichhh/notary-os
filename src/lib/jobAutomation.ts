@@ -1,8 +1,8 @@
+import { notifyJobClients } from "@/lib/jobParties";
 import type { JobStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
-import { createClientNotification } from "@/lib/clientNotifications";
 import { portalStatusLabel } from "@/lib/portalLabels";
 import { VALID_TRANSITIONS } from "@/lib/jobStatus";
 
@@ -66,13 +66,7 @@ export async function autoSetJobStatus(
     previousValue: { status: job.status },
     newValue: { status: target, reason }
   });
-  await createClientNotification({
-    clientId: job.clientId,
-    type: "status_changed",
-    message: `Status pekerjaan ${job.jobNumber} kini: ${portalStatusLabel(target)}.`,
-    relatedEntityType: "Job",
-    relatedEntityId: job.id
-  });
+  await notifyJobClients({ id: job.id, clientId: job.clientId }, `Status pekerjaan ${job.jobNumber} kini: ${portalStatusLabel(target)}.`);
   return true;
 }
 

@@ -178,10 +178,11 @@ export async function GET(req: NextRequest) {
                 { description: ci(tok) },
                 { notes: ci(tok) },
                 { client: { OR: clientRef(tok) } },
+                { parties: { some: { client: { OR: clientRef(tok) } } } },
                 { serviceType: { name: ci(tok) } },
                 { pic: { name: ci(tok) } }
               ]),
-              ...(digitClientIds.length ? [{ clientId: { in: digitClientIds } }] : [])
+              ...(digitClientIds.length ? [{ clientId: { in: digitClientIds } }, { parties: { some: { clientId: { in: digitClientIds } } } }] : [])
             ]
           },
           take: CANDIDATES,

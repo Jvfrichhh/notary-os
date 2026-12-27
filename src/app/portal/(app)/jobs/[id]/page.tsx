@@ -28,10 +28,12 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
   // sama dengan klien yang login. Job milik klien lain -> hasilnya null ->
   // 404, persis seperti job yang memang tidak ada (tidak bocor "ada tapi
   // bukan milik Anda").
+  // Pihak lain (penjual, ahli waris, dst.) hanya melihat progres bila kantor mengizinkan.
   const job = await prisma.job.findFirst({
-    where: { id: params.id, clientId, recordStatus: "ACTIVE" },
+    where: { id: params.id, recordStatus: "ACTIVE", OR: [{ clientId }, { parties: { some: { clientId, portalAccess: true } } }] },
     select: {
       id: true,
+      clientId: true,
       jobNumber: true,
       description: true,
       status: true,
@@ -85,6 +87,14 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
   });
 
   if (!job) notFound();
+  // Yang bukan klien utama: hanya status, riwayat, jadwal, dan tahapan. Tagihan, checklist dokumen,
+  // dan draft akta milik klien utama tidak ditampilkan (aksinya juga tetap ditolak di server).
+  const isMain = job.clientId === clientId;
+  if (!isMain) {
+    job.payments = [];
+    job.checklists = [];
+    job.deedDrafts = [];
+  }
 
   // Riwayat: hanya perubahan status, dan hanya field `status` dari payload.
   // AuditLog juga menyimpan previousValue/newValue untuk aksi internal lain
@@ -202,6 +212,7 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
         );
       })}
 
+      {isMain && (
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-foreground">{tp("Dokumen yang Diperlukan")}</h2>
@@ -277,6 +288,7 @@ export default async function PortalJobDetailPage(props: Async<{ params: { id: s
           <p className="mt-3 text-xs text-muted-foreground">{tp("Pekerjaan sudah ditutup; unggah dokumen tidak tersedia.")}</p>
         )}
       </Card>
+      )}
 
       {jadwal.length > 0 && (
         <Card>

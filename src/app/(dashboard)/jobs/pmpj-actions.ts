@@ -15,11 +15,14 @@ import type { PopupFormState } from "@/components/popup/PopupForm";
 const RANK: Record<string, number> = { RENDAH: 1, SEDANG: 2, TINGGI: 3 };
 
 /** Simpan pemeriksaan PMPJ satu pekerjaan. Boleh dicicil; statusnya "lengkap" bila semua yang wajib terisi. */
-export async function savePmpj(jobId: string, _prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
+export async function savePmpj(jobId: string, clientId: string, _prev: PopupFormState, formData: FormData): Promise<PopupFormState> {
   const user = await requireUser();
   await assertPermission(user.id, PERMISSIONS.EDIT_JOBS);
-  const job = await prisma.job.findUnique({ where: { id: jobId }, include: { client: true, pmpj: true } });
+  const job = await prisma.job.findUnique({ where: { id: jobId }, select: { id: true, jobNumber: true, recordStatus: true, clientId: true } });
   if (!job || job.recordStatus === "TRASHED") return { error: "Pekerjaan tidak ditemukan." };
+  // Yang diperiksa: klien utama atau salah satu pihak pekerjaan ini.
+  if (clientId !== job.clientId && !(await prisma.jobParty.findUnique({ where: { jobId_clientId: { jobId, clientId } } }))) return { error: "Klien ini bukan pihak pekerjaan." };
+  const client = await prisma.client.findUniqueOrThrow({ where: { id: clientId } });
 
   const text = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max) || null;
   const factor = (k: string) => {
@@ -65,15 +68,15 @@ export async function savePmpj(jobId: string, _prev: PopupFormState, formData: F
   // Persetujuan Notaris hanya berlaku untuk isi yang disetujui: berubah -> disetujui ulang.
   const approving = notary && formData.get("approve") === "on" && needsNotary(data);
   const approval = approving ? { approvedAt: new Date(), approvedById: user.id } : { approvedAt: null, approvedById: null };
-  const missing = missingPmpj({ ...data, approvedAt: approval.approvedAt }, job.client);
+  const missing = missingPmpj({ ...data, approvedAt: approval.approvedAt }, client);
   const complete = missing.length === 0;
   const row = { ...data, ...approval, completedAt: complete ? new Date() : null, completedById: complete ? user.id : null };
 
-  await prisma.pmpjCheck.upsert({ where: { jobId }, create: { jobId, clientId: job.clientId, ...row }, update: row });
+  await prisma.pmpjCheck.upsert({ where: { jobId_clientId: { jobId, clientId } }, create: { jobId, clientId, ...row }, update: row });
   // Ringkasan terakhir ikut disimpan di data klien (dipakai laporan & formulir).
   if (data.sourceOfFunds || data.transactionPurpose || riskLevel) {
     await prisma.client.update({
-      where: { id: job.clientId },
+      where: { id: clientId },
       data: {
         sourceOfFunds: data.sourceOfFunds ?? undefined,
         transactionPurpose: data.transactionPurpose ?? undefined,
@@ -85,11 +88,11 @@ export async function savePmpj(jobId: string, _prev: PopupFormState, formData: F
     });
   }
   // Isi pemeriksaan tidak ditulis ke log umum (rahasia; anti tipping-off), cukup jejaknya.
-  await writeAuditLog({ userId: user.id, action: "pmpj_saved", entityType: "Job", entityId: jobId, newValue: { complete, approved: approving || undefined } });
+  await writeAuditLog({ userId: user.id, action: "pmpj_saved", entityType: "Job", entityId: jobId, newValue: { clientId, complete, approved: approving || undefined } });
   if (needsNotary(data) && !approving && !notary) {
-    await notifyJobPeople(jobId, `PMPJ ${job.jobNumber} perlu keputusan Notaris.`, { notary: true });
+    await notifyJobPeople(jobId, `PMPJ ${job.jobNumber} (${client.fullName}) perlu keputusan Notaris.`, { notary: true });
   }
   revalidatePath(`/jobs/${jobId}`);
-  revalidatePath(`/clients/${job.clientId}`);
+  revalidatePath(`/clients/${clientId}`);
   return { ok: complete ? "PMPJ lengkap." : "PMPJ tersimpan, belum lengkap." };
 }

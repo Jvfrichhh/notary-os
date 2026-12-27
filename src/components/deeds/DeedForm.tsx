@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { Download, Plus, Save, Send, Trash2 } from "lucide-react";
 import { DRAFT_DIRTY } from "@/lib/deeds/dirty";
 import { saveDeedDraft } from "@/app/(dashboard)/jobs/[id]/deeds/actions";
@@ -51,10 +51,35 @@ const PERSON_LAYOUT: { key: keyof Person; span: string }[][] = [
   ]
 ];
 
+/** Klien pekerjaan (utama + para pihak) yang identitasnya bisa disalin ke penghadap. */
+const PeopleCtx = createContext<{ label: string; person: Person }[]>([]);
+
 function PersonFields({ value, onChange }: { value: Person; onChange: (p: Person) => void }) {
   const defs = new Map(PERSON_FIELDS.map((f) => [f.key, f]));
+  const people = useContext(PeopleCtx);
+  const tp = usePhrase();
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-12">
+      {people.length > 0 && (
+        <label className="col-span-2 min-w-0 sm:col-span-12">
+          <span className="sr-only">{tp("Isi dari data klien")}</span>
+          <select
+            value=""
+            onChange={(e) => {
+              const p = people[Number(e.target.value)];
+              if (p) onChange({ ...value, ...Object.fromEntries(Object.entries(p.person).filter(([, v]) => v)) });
+            }}
+            className={`${inputCls} sm:max-w-xs`}
+          >
+            <option value="">{tp("Isi dari data klien…")}</option>
+            {people.map((p, i) => (
+              <option key={i} value={i}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {PERSON_LAYOUT.flat().map(({ key, span }) => {
         const f = defs.get(key);
         if (!f) return null;
@@ -237,6 +262,7 @@ export function DeedForm({
   sections,
   initialData,
   savedAt,
+  people = [],
   canEdit,
   submitJobId,
   labels = { minuta: "Minuta", salinan: "Salinan" }
@@ -246,6 +272,8 @@ export function DeedForm({
   initialData: DeedData;
   /** Waktu simpan terakhir saat halaman dibuka. */
   savedAt: string;
+  /** Klien pekerjaan untuk pilihan "Isi dari data klien". */
+  people?: { label: string; person: Person }[];
   canEdit: boolean;
   /** Diisi bila staf boleh "Simpan & Ajukan ke Notaris" dari halaman ini. */
   submitJobId?: string;
@@ -343,6 +371,7 @@ export function DeedForm({
   };
 
   return (
+    <PeopleCtx.Provider value={people}>
     <div className="space-y-6">
       {sections.map((s) => (
         <fieldset key={s.title} disabled={!canEdit} className="surface min-w-0 space-y-3 p-4 sm:p-5">
@@ -409,5 +438,6 @@ export function DeedForm({
         </span>
       </div>
     </div>
+    </PeopleCtx.Provider>
   );
 }

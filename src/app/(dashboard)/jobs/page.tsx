@@ -55,6 +55,7 @@ export default async function JobsPage(props: Async<JobsPageProps>) {
               { jobNumber: { contains: q, mode: "insensitive" } },
               { description: { contains: q, mode: "insensitive" } },
               { client: { fullName: { contains: q, mode: "insensitive" } } },
+              { parties: { some: { client: { fullName: { contains: q, mode: "insensitive" } } } } },
               { serviceType: { name: { contains: q, mode: "insensitive" } } },
               { pic: { name: { contains: q, mode: "insensitive" } } }
             ]

@@ -18,7 +18,8 @@ export default async function PortalDashboardPage(props: Async<{ searchParams: {
 
   // SEMUA query dibatasi where: { clientId } dari principal yang sudah
   // diverifikasi server -- klien tidak pernah bisa memilih clientId sendiri.
-  const scope = { clientId, recordStatus: "ACTIVE" as const };
+  // Juga pekerjaan yang kantor izinkan untuk dilihat klien ini sebagai pihak.
+  const scope = { recordStatus: "ACTIVE" as const, OR: [{ clientId }, { parties: { some: { clientId, portalAccess: true } } }] };
 
   const [activeCount, needsYouCount, completedCount, jobs] = await Promise.all([
     prisma.job.count({ where: { ...scope, status: { in: PORTAL_ACTIVE_STATUSES } } }),

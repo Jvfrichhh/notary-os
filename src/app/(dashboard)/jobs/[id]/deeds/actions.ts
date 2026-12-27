@@ -1,4 +1,5 @@
 "use server";
+import { pmpjPeople } from "@/lib/jobParties";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -12,7 +13,6 @@ import { getDeedTemplate } from "@/lib/deeds/registry";
 import { syncDraftToVault } from "@/lib/deeds/vault";
 import { autoSetJobStatus, notifyJobPeople } from "@/lib/jobAutomation";
 import { deedOrderIssues, nextDeedNumber, ppatOrderIssues } from "@/lib/deeds/numbering";
-import { missingPmpj } from "@/lib/pmpj";
 import { nextPpatSequence, registerPpatDeed } from "@/lib/ppat";
 import { formatDateTime, fromDateInput, officialDateError } from "@/lib/format";
 import { createStatutoryTasks } from "@/lib/compliance/statutory";
@@ -190,6 +190,40 @@ function mergeClientPerson(target: unknown, fresh: unknown, known: { names: stri
   return { value: t, changed };
 }
 
+/** Ganti identitas setiap orang di draft yang cocok (nama/NIK) dengan data terbaru `fresh`. */
+function replacePeople(value: unknown, fresh: Record<string, string>, known: { names: string[]; niks: string[] }): { value: unknown; changed: number } {
+  if (Array.isArray(value)) {
+    let changed = 0;
+    const out = value.map((v) => {
+      const r = replacePeople(v, fresh, known);
+      changed += r.changed;
+      return r.value;
+    });
+    return { value: out, changed };
+  }
+  if (!value || typeof value !== "object") return { value, changed: 0 };
+  const t = { ...(value as Record<string, unknown>) };
+  if ("nama" in t && ((norm(t.nik) && known.niks.includes(norm(t.nik))) || (norm(t.nama) && known.names.includes(norm(t.nama))))) {
+    let changed = 0;
+    for (const k of CLIENT_PERSON_KEYS) {
+      const v = fresh[k];
+      if (typeof v === "string" && v.trim() && norm(t[k]) !== norm(v)) {
+        t[k] = v;
+        changed++;
+      }
+    }
+    return { value: t, changed };
+  }
+  let changed = 0;
+  for (const [k, v] of Object.entries(t)) {
+    if (!v || typeof v !== "object") continue;
+    const r = replacePeople(v, fresh, known);
+    t[k] = r.value;
+    changed += r.changed;
+  }
+  return { value: t, changed };
+}
+
 /** "Perbarui dari data klien": identitas penghadap mengikuti data klien terbaru. */
 export async function refreshDraftFromClient(draftId: string) {
   const user = await requireUser();
@@ -225,7 +259,16 @@ export async function refreshDraftFromClient(draftId: string) {
   }
   names.delete("");
   niks.delete("");
-  const merged = mergeClientPerson(current, fresh, { names: [...names], niks: [...niks] });
+  let merged = mergeClientPerson(current, fresh, { names: [...names], niks: [...niks] });
+  // Para pihak: penghadap yang namanya / NIK-nya cocok dengan data pihak ikut diperbarui.
+  const parties = await prisma.jobParty.findMany({ where: { jobId: draft.job.id }, select: { client: { select: CLIENT_FOR_DEED } } });
+  for (const { client: pc } of parties) {
+    const p = personFromClient(pc);
+    const known = { names: [norm(p.nama)].filter(Boolean), niks: [norm(p.nik)].filter(Boolean) };
+    if (!known.names.length && !known.niks.length) continue;
+    const r = replacePeople(merged.value, p as unknown as Record<string, string>, known);
+    merged = { value: r.value, changed: merged.changed + r.changed };
+  }
   if (merged.changed > 0) {
     const saved = await prisma.deedDraft.updateMany({
       where: { id: draftId, deedId: null, ppatDeedId: null },
@@ -389,8 +432,11 @@ export async function finalizeDeedDraft(draftId: string, _prev: FinalizeState, f
   const signingChecks = { dibacakan: true, ditandatangani: true, ...(template.ppat ? {} : { sidikJari: true }), dicatat: new Date().toISOString(), oleh: user.name ?? user.id };
 
   // PMPJ pekerjaan ini (Permenkum 10/2026): identitas, risiko, bertemu langsung, cek daftar, analisis.
-  const klien = await prisma.client.findUniqueOrThrow({ where: { id: draft.job.clientId } });
-  const pmpjBelum = missingPmpj(await prisma.pmpjCheck.findUnique({ where: { jobId: draft.job.id } }), klien);
+  // Setiap pengguna jasa dalam pekerjaan (klien utama dan para pihak) diperiksa.
+  const orang = pmpjPeople(
+    await prisma.job.findUniqueOrThrow({ where: { id: draft.job.id }, select: { clientRole: true, client: true, parties: { select: { role: true, client: true } }, pmpjChecks: true } })
+  );
+  const pmpjBelum = orang.filter((p) => p.missing.length).map((p) => `${p.client.fullName}: ${p.missing.join(", ")}`);
   if (pmpjBelum.length && formData.get("abaikanPmpj") !== "on") {
     return { error: "PMPJ pekerjaan ini belum lengkap. Lengkapi di halaman pekerjaan, atau centang konfirmasi PMPJ." };
   }

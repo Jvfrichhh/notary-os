@@ -1,6 +1,6 @@
+import { notifyJobClients } from "@/lib/jobParties";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit";
-import { createClientNotification } from "@/lib/clientNotifications";
 import { SERVICE_CATALOG } from "@/lib/serviceCatalog";
 import { autoSetJobStatus, notifyJobPeople } from "@/lib/jobAutomation";
 import { getJakartaToday } from "@/lib/format";
@@ -81,13 +81,7 @@ export async function completeStage(
     const job = await prisma.job.findUnique({ where: { id: jobId }, select: { clientId: true, jobNumber: true, serviceType: { select: { name: true } } } });
     const def = [CEK, PPH, BPHTB, TTD, BPN, SELESAI, HT_SELESAI, APHT_DIBUAT].find((s) => s.key === step);
     if (job && def) {
-      await createClientNotification({
-        clientId: job.clientId,
-        type: "status_changed",
-        message: `${job.jobNumber}: tahap "${def.clientLabel}" selesai.`,
-        relatedEntityType: "Job",
-        relatedEntityId: jobId
-      });
+      await notifyJobClients({ id: jobId, clientId: job.clientId }, `${job.jobNumber}: tahap "${def.clientLabel}" selesai.`);
     }
   }
   return stage;

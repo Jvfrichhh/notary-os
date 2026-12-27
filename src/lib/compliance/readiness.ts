@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { formatDate, getJakartaToday } from "@/lib/format";
 import { monthLabel, REPORT_LABEL, reportDueDate, REPORT_KINDS, sentReportKeys } from "@/lib/compliance/monthly";
-import { missingPmpj } from "@/lib/pmpj";
+import { pmpjPeople } from "@/lib/jobParties";
 import { addWorkingDays, isSkmht, loadHolidays } from "@/lib/ppat";
 
 /**
@@ -56,14 +56,14 @@ export async function readiness(year: number): Promise<{ notaris: ReadinessItem[
         minuta: { where: { recordStatus: notTrashed }, select: { id: true, signedDocumentId: true } },
         salinan: { where: { recordStatus: notTrashed }, select: { id: true, recipient: true } },
         grosse: { where: { recordStatus: notTrashed }, select: { id: true, recipient: true } },
-        job: { select: { id: true, jobNumber: true, pmpj: true, client: true } }
+        job: { select: { id: true, jobNumber: true, clientRole: true, pmpjChecks: true, client: true, parties: { select: { role: true, client: true } } } }
       }
     }),
     prisma.repertorium.findMany({ where: { year, recordStatus: notTrashed }, orderBy: { sequenceNumber: "asc" }, select: { id: true, sequenceNumber: true, deedDate: true } }),
     prisma.ppatDeed.findMany({
       where: { year, recordStatus: notTrashed },
       orderBy: { sequence: "asc" },
-      select: { id: true, sequence: true, deedNumber: true, deedType: true, deedDate: true, submittedToBpnAt: true, job: { select: { id: true, jobNumber: true, pmpj: true, client: true } } }
+      select: { id: true, sequence: true, deedNumber: true, deedType: true, deedDate: true, submittedToBpnAt: true, job: { select: { id: true, jobNumber: true, clientRole: true, pmpjChecks: true, client: true, parties: { select: { role: true, client: true } } } } }
     }),
     prisma.auditLog.findMany({ where: { action: "minuta_bundled", entityType: "MinutaBundle", entityId: { startsWith: `${year}-` } }, select: { entityId: true } }),
     prisma.deedCorrection.findMany({ where: { deliveredAt: null, baDate: range }, select: { id: true, baNumber: true, deed: { select: { id: true, deedNumber: true } } } }),
@@ -103,14 +103,15 @@ export async function readiness(year: number): Promise<{ notaris: ReadinessItem[
   for (const kind of REPORT_KINDS)
     for (const ym of bulanLewat) if (reportDueDate(kind, ym) < today && !sent.has(`${kind}:${ym}`)) lapor[kind].push({ label: monthLabel(ym), href: `/compliance?month=${ym}` });
 
-  const pmpjRows = (list: { job: { id: string; jobNumber: string; pmpj: Parameters<typeof missingPmpj>[0]; client: Parameters<typeof missingPmpj>[1] } | null }[]) => {
+  type JobForPmpj = Parameters<typeof pmpjPeople>[0] & { id: string; jobNumber: string };
+  const pmpjRows = (list: { job: JobForPmpj | null }[]) => {
     const seen = new Set<string>();
     const out: ReadinessItem["rows"] = [];
     for (const { job } of list) {
       if (!job || seen.has(job.id)) continue;
       seen.add(job.id);
-      const miss = missingPmpj(job.pmpj, job.client);
-      if (miss.length) out.push({ label: `${job.jobNumber} · ${job.client.fullName}`, href: `/jobs/${job.id}#pmpj` });
+      const belum = pmpjPeople(job).filter((p) => p.missing.length);
+      if (belum.length) out.push({ label: `${job.jobNumber} · ${belum.map((p) => p.client.fullName).join(", ")}`, href: `/jobs/${job.id}#pmpj` });
     }
     return out;
   };

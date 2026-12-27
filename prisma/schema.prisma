@@ -220,6 +220,7 @@ model Client {
 
   visits       Visit[]
   jobs         Job[]
+  jobParties   JobParty[]
   documents    Document[]
   deeds        Deed[]
   repertoriums Repertorium[]
@@ -352,6 +353,8 @@ model Job {
   jobNumber      String      @unique
   clientId       String
   client         Client      @relation(fields: [clientId], references: [id])
+  /// Peran klien utama dalam pekerjaan (mis. Pembeli).
+  clientRole     String?
   visitId        String?
   visit          Visit?      @relation(fields: [visitId], references: [id])
   /// Badan usaha yang diurus pekerjaan ini (Data Perseroan).
@@ -394,7 +397,9 @@ model Job {
   ppatStages PpatStage[]
   deedDrafts   DeedDraft[]
 
-  pmpj PmpjCheck?
+  pmpjChecks PmpjCheck[]
+  /// Klien lain yang ikut dalam pekerjaan ini (penjual, ahli waris, dst.).
+  parties    JobParty[]
 
   @@index([companyId])
   @@index([status])
@@ -1271,8 +1276,9 @@ model LegacyImport {
 /// Pemeriksaan PMPJ untuk satu pekerjaan/transaksi (Permenkum 10/2026; PPAT: Permen ATR 21/2022).
 model PmpjCheck {
   id                 String    @id @default(cuid())
-  jobId              String    @unique
+  jobId              String
   job                Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  /// Pengguna jasa yang diperiksa: klien utama atau salah satu pihak pekerjaan.
   clientId           String
   sourceOfFunds      String?
   /// Sumber kekayaan (uji tuntas mendalam untuk risiko tinggi / PEP).
@@ -1306,6 +1312,26 @@ model PmpjCheck {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
+  @@unique([jobId, clientId])
   @@index([clientId])
   @@map("pmpj_checks")
+}
+
+/// Klien lain dalam satu pekerjaan (selain klien utama), supaya satu pekerjaan tidak dibuat dobel per klien.
+model JobParty {
+  id           String   @id @default(cuid())
+  jobId        String
+  job          Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  clientId     String
+  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// Peran dalam pekerjaan: Penjual, Pembeli, Ahli Waris, ...
+  role         String?
+  /// Kantor mengizinkan pihak ini melihat progres pekerjaan di portal klien.
+  portalAccess Boolean  @default(false)
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@unique([jobId, clientId])
+  @@index([clientId])
+  @@map("job_parties")
 }
